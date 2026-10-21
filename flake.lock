@@ -1,22 +1,5 @@
 {
   "nodes": {
-    "bwk": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1792518530,
-        "narHash": "sha256-654bnA38MybF2HY6dt+9kUAYULsibjlh+UfLmx/C8wA=",
-        "owner": "bwk-bitcoin",
-        "repo": "bwk",
-        "rev": "02adbcf6caf2db21bc424538098063c5dcc696c3",
-        "type": "github"
-      },
-      "original": {
-        "owner": "bwk-bitcoin",
-        "repo": "bwk",
-        "rev": "02adbcf6caf2db21bc424538098063c5dcc696c3",
-        "type": "github"
-      }
-    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1767313136,
@@ -30,23 +13,6 @@
         "owner": "NixOS",
         "ref": "nixos-25.05",
         "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
-    "qontrol": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1781415717,
-        "narHash": "sha256-lJ1+DKEYTXCmJHDd/+5sZTmpaksXWeOZHbvlbgvOSXg=",
-        "owner": "pythcoiner",
-        "repo": "qontrol",
-        "rev": "dfc65d17ddb7e04f242cc53cedc59c06f0a7700e",
-        "type": "github"
-      },
-      "original": {
-        "owner": "pythcoiner",
-        "ref": "dfc65d1",
-        "repo": "qontrol",
         "type": "github"
       }
     },
@@ -103,13 +69,16 @@
     },
     "root": {
       "inputs": {
-        "silent": "silent"
+        "nixpkgs": "nixpkgs",
+        "qt_src": "qt_src",
+        "qt_static": "qt_static",
+        "qt_svg_src": "qt_svg_src",
+        "rust-overlay": "rust-overlay"
       }
     },
     "rust-overlay": {
       "inputs": {
         "nixpkgs": [
-          "silent",
           "nixpkgs"
         ]
       },
@@ -124,44 +93,6 @@
       "original": {
         "owner": "oxalica",
         "repo": "rust-overlay",
-        "type": "github"
-      }
-    },
-    "silent": {
-      "inputs": {
-        "bwk": "bwk",
-        "nixpkgs": "nixpkgs",
-        "qontrol": "qontrol",
-        "qt_src": "qt_src",
-        "qt_static": "qt_static",
-        "qt_svg_src": "qt_svg_src",
-        "rust-overlay": "rust-overlay",
-        "spdk": "spdk"
-      },
-      "locked": {
-        "path": "../silent",
-        "type": "path"
-      },
-      "original": {
-        "path": "../silent",
-        "type": "path"
-      },
-      "parent": []
-    },
-    "spdk": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1769955621,
-        "narHash": "sha256-7VdG9JOYT0nRTqe+dM2wtJbq+TwuvBwxTh+eRNa07SQ=",
-        "owner": "pythcoiner",
-        "repo": "spdk",
-        "rev": "072cc669a5fe85991f0e82e3cdcbd7c307084552",
-        "type": "github"
-      },
-      "original": {
-        "owner": "pythcoiner",
-        "ref": "blindbit_backend_non_async",
-        "repo": "spdk",
         "type": "github"
       }
     }

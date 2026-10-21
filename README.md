@@ -103,7 +103,7 @@ Test-only endpoint/clock injection is absent from the production build.
 ## Build
 
 Build and verify locally using Rust/Cargo 1.88+, CMake 3.22+, C++20, Qt6
-Core/Gui/Widgets headers, and matching Silent and qontrol checkouts. The plugin
+Core/Gui/Widgets headers. No Silent checkout is needed. The plugin
 resolves Qt and interface symbols from the host rather than linking another Qt
 runtime. Match the host's Qt version, architecture and C++ ABI.
 
@@ -120,51 +120,54 @@ The checked-in lockfile must match the manifest.
 `just build`, `just build-win`, `just build-apple-arm` and `just build-apple-x86`
 build Linux x86_64, Windows x86_64, macOS ARM64 and macOS x86_64 respectively.
 `just build-apple` builds both Apple targets; `just build-all` builds all four
-sequentially. Nix, Cargo and CMake are limited to one job. `NIX` can override the
-Nix executable. Local `build-local`, `test`, `lint` and `clean` recipes remain available.
+sequentially. Nix, Cargo and CMake are limited to one job.
+Local `build-local`, `test`, `lint` and `clean` recipes remain available.
 
 Bundles are under `result-linux/fiat`, `result-windows/fiat`,
 `result-apple-arm/fiat` and `result-apple-x86/fiat`. Each contains the JSON
 manifest and a `.so`, `.dll` or `.dylib`. Nothing is installed into a wallet.
 
-The flake uses Silent's shared plugin builder: the host's exact Qt 6.6.3 headers,
-MinGW or LLVM 18/Apple SDK, and matching Rust targets. Cargo dependencies are
-vendored from `Cargo.lock`. Windows also builds the locked Silent executable to
-obtain its `libsilent_host_exports.a`; use that executable with the plugin.
-The other platforms must also use a host built from the same Silent input.
+The repository owns its toolchains in `nix/`: pinned Qt 6.6.3, Rust, MinGW and
+LLVM 18 with the Xcode 12.2 SDK (macOS 11 deployment target). Cargo dependencies
+are vendored from `Cargo.lock`. No Silent, bwk, spdk or qontrol build is involved.
+Only nixpkgs, rust-overlay, qt_static, qtbase and qtsvg are flake inputs.
+Just and Nix are required; Nix supplies the remaining build tools.
 
-This is a sibling-source development workflow, not a reproducible release pin.
-Clone a matching Silent checkout at `../silent`, including `lib.mkPluginPackages`
-in its flake, `scripts/plugin-nix.py`, and IPlugin/4.0 headers. Python 3, Git, Just
-and Nix with flakes are required. Another location can be selected with
-`SILENT_SOURCE_DIR=/path/to/silent just build`.
+The exact eleven-header SDK and its working-tree provenance are recorded in
+[`sdk/README.md`](sdk/README.md). It advertises IPlugin/4.0 but includes interface
+changes after the recorded base commit. Use a host matching these headers and
+toolchain, not merely the same interface version string.
 
-All Nix recipes use that shared script. It copies Git-tracked and non-ignored
-untracked files from both working trees into temporary source directories. Ignored
-build trees and `.git` are excluded; dirty source edits are included. It overrides
-the `path:../silent` input for that invocation and passes `--no-write-lock-file`.
-The temporary directories are removed afterward. No private store path is recorded
-in either flake or lock; remote dependencies remain locked. Changes to local source
-change the build, and the host must match the selected source and dependencies.
+Windows generates a `silent.exe` import archive from target-compiled SDK moc
+discovery objects and matching static Qt exports. No wallet executable is built
+or fetched. Discovery objects and Qt archives are not linked into the plugin.
+Linux and macOS resolve the host's exported symbols at load time.
 
-Use the recipes rather than bare `nix build .#linux`: pure flake evaluation cannot
-read a sibling outside the flake source root on Nix 2.33.1. For evaluation only:
-`python3 -I ../silent/scripts/plugin-nix.py eval packages.x86_64-linux.linux.drvPath --raw --offline --option allow-import-from-derivation false --max-jobs 0`.
-No host revision is published by this workflow.
+Bare `nix build .#linux` works with flakes enabled. New source files must be
+tracked by Git for Git-flake evaluation. For evaluation without building:
+`nix eval .#packages.x86_64-linux.linux.drvPath --raw --offline --option allow-import-from-derivation false --max-jobs 0`.
 
-These Nix builds and Windows/macOS runtime loading have not been verified.
-Defining a cross build does not establish static-Qt host loader support.
+The standalone build changes have not been compiled or runtime-tested on any
+platform. Earlier Linux results below predate this SDK/build change. In particular,
+Windows import resolution and macOS loading remain unverified.
+
+Checked without building: SDK hashes, Python/Nix syntax, recipe dry runs, and all
+four Nix derivations evaluated offline with IFD disabled and max-jobs zero. The
+evaluation and a mock `just build` ran in isolated copies with empty HOME and no
+adjacent wallet. The recursive derivation graph has no wallet build dependency.
 
 ### Local build
+
+`just build-local` uses the vendored SDK and installed Qt. Extra arguments are
+passed to CMake. It does not search for a wallet checkout.
 
 Before each build or test, check available memory, memory pressure and active
 compilers. Wait for other project builds to finish. Run all commands sequentially.
 
 ```sh
 export CARGO_BUILD_JOBS=1 CMAKE_BUILD_PARALLEL_LEVEL=1
-cmake -S . -B build -DFIAT_TESTS=ON -DSILENT_SOURCE_DIR=/path/to/silent
+cmake -S . -B build
 cmake --build build --parallel 1
-ctest --test-dir build --parallel 1 --output-on-failure
 ```
 
 The install bundle is `build/fiat/`: `libfiat.so` and `fiat.json` on Linux.
@@ -172,8 +175,8 @@ It can be imported with Silent's existing plugin importer. No live-wallet
 installation is performed by these build commands. Multi-configuration generators
 put the bundle under `build/fiat/<configuration>/`.
 
-`RUST_PROFILE` accepts `dev` (default) or `release`. Windows requires the matching
-host export library in `SILENT_HOST_IMPORT_LIB`. Cross builds require `RUST_TARGET`
+`RUST_PROFILE` accepts `dev` (default) or `release`. Windows requires matching
+static Qt Core/Gui/Widgets/Svg, MinGW, Python 3 and dlltool. Cross builds require `RUST_TARGET`
 and a matching CMake toolchain, compiler and sysroot for native Rust dependencies.
 macOS requires exactly one explicit architecture/target pair:
 
@@ -184,6 +187,11 @@ Missing, mismatched and universal architecture combinations are rejected.
 Windows and macOS builds are not verified by a Linux build.
 
 ## Tests
+
+`just test` runs only standalone Rust tests. `just test-host /path/to/silent`
+explicitly opts into real host integration tests in `build-host-tests/`.
+Manual CMake invocation needs `-DFIAT_TESTS=ON` and
+`-DSILENT_TEST_SOURCE_DIR=/path/to/silent`. The host headers must match the SDK.
 
 Rust fixtures independently encode every supported source/currency response shape.
 They cover close-price selection, timestamp units, finality, currency identity,
