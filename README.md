@@ -41,9 +41,13 @@ become available only when three distinct exchanges supply qualifying candles.
   quotes. Newly fetched data can recover after a clock correction, while refetches
   within a generation cannot renew expired data. No clock history is retained.
   Reads and the 100 ms snapshot timer recheck expiry.
-- Network work runs on one QThread with a current-thread async Rust runtime.
-  Stop cancels in-flight work, joins the thread, releases Rust state, and withdraws
-  rates before the host can unload the library.
+- The existing QThread schedules eight std fetch workers through bounded currency
+  queues and a bounded result channel. Six workers are reserved, one per currency;
+  two shared workers take queued jobs in round-robin currency order. Currencies
+  publish independently after all their sources finish, including failures.
+  Stop cancels in-flight work, explicitly joins
+  every fetch worker and the QThread, releases Rust state, and withdraws rates
+  before the host can unload the library. No worker is detached.
 
 ## Fixed source matrix
 
@@ -92,24 +96,65 @@ SOCKS URLs must be `socks5://IP:port` or `socks5h://IP:port`, with a numeric pro
 address and an explicit port. Both use remote destination DNS. Optional username
 and password must both be supplied, each 1 to 255 bytes. Credentials are not sent
 to origins. Proxy failure never falls back to direct. System proxy environment
-variables are ignored; direct DNS uses the async resolver.
+variables are ignored; direct DNS uses the system resolver inline on fetch workers.
 
-Production origins are fixed HTTPS URLs with WebPKI certificate validation.
+The transport uses pinned ureq 3.3.0 with default features disabled, NativeTls
+explicitly selected, platform certificate validation, and gzip decoding.
+Production origins are fixed HTTPS URLs.
 Redirects are refused. Each request has a 5-second connect and 15-second total
-deadline and a 1 MiB response limit, including streamed bodies. All requests are
-concurrent within the single async worker, with a fixed bounded source list.
+deadline and a 1 MiB decoded response limit, including streamed and gzip bodies.
+Up to eight source requests run concurrently; partitioned sources fetch every
+required URL and contribute no observations if any partition fails.
 Test-only endpoint/clock injection is absent from the production build.
+
+Each currency has a queue bounded to the 14-source matrix size and one dedicated
+worker that never takes another currency's jobs. Stalled USD/EUR/GBP jobs cannot
+consume CAD, JPY or KRW's dedicated execution capacity. Two shared workers rotate
+among nonempty currency queues, allowing up to three parallel sources in one
+currency. Queue locks cover selection only, never network calls or result sends.
+Submission rejects overflow rather than blocking the scheduler. The result channel
+holds at most 84 outcomes, enough for a complete source batch without workers
+waiting for the scheduler to finish enqueueing. Closing the queues wakes idle
+workers and explicitly joins every worker, including after partial startup.
+Slow sources can still delay their own currency until all its outcomes are known;
+the shared workers do not preempt in-flight calls or guarantee fresh data.
+
+`src/transport/socket.rs` is a byte-identical local copy of silent-feerate's custom
+transport, not a runtime or build dependency on that checkout. Its existing `Fee*`
+type names are retained to keep the copies identical. Stock ureq SOCKS is not used:
+the custom connector checks cancellation at socket waits, including connect,
+SOCKS negotiation, TLS handshake I/O, headers and bodies, at 50 ms polling intervals.
+Idle scheduling is woken directly. System DNS and platform certificate work cannot
+be interrupted by this mechanism. They may delay joins beyond socket deadlines;
+there is no universal subsecond shutdown guarantee. They still run on joined
+workers, so plugin code cannot survive unload.
+
+TCP attempts divide the remaining connect budget among the remaining resolved
+addresses. A stalled IPv6 address therefore leaves time for IPv4; early failures
+leave unused time available. All attempts still share the original five-second
+deadline, including the subsequent SOCKS/TLS handshake. A single address keeps
+the full budget. Attempts remain sequential, without extra threads.
+
+The address-fallback follow-up copies seven regression test sources from feerate,
+using an injected clock/connect operation and a real IPv4 loopback fixture. They
+have not been compiled or executed. Formatting, locked offline metadata with
+default/all features, static diff checks and byte comparison with feerate passed.
 
 ## Build
 
 Build and verify locally using Rust/Cargo 1.88+, CMake 3.22+, C++20, Qt6
-Core/Gui/Widgets headers. No Silent checkout is needed. The plugin
+Core/Gui/Widgets headers. Linux also needs OpenSSL development files and pkg-config.
+NativeTls uses Schannel on Windows and Security.framework on macOS. No Silent checkout is needed. The plugin
 resolves Qt and interface symbols from the host rather than linking another Qt
 runtime. Match the host's Qt version, architecture and C++ ABI.
 
 Cargo's incompatible-Rust-version fallback resolver is enabled. `Cargo.lock` is
 kept for reproducible plugin releases. CMake uses `cargo build --locked`; update
 the lock deliberately with the supported toolchain when changing dependencies.
+Linux CMake discovers OpenSSL and supplies the same headers/library directory to
+Cargo and the final plugin link. `FIAT_STATIC_OPENSSL` defaults to `OFF`; standalone
+Nix Linux builds explicitly select nixpkgs' shared OpenSSL. Windows/macOS keep
+their existing platform TLS libraries and standalone toolchains.
 
 Every CMake build invokes Cargo for the required production/test Rust targets.
 Cargo's incremental checks decide whether to rebuild, including after `cargo update`.
@@ -198,7 +243,10 @@ They cover close-price selection, timestamp units, finality, currency identity,
 source status errors, quorum, all-success upper median, duplicates, outages,
 stale/future/nonfinite prices, suspend, rollback and recovery. Local HTTP/SOCKS5
 fixtures cover remote DNS with/without authentication, no direct fallback, body
-limits, redirects, HTTP failures and the real total request deadline.
+limits including decoded gzip expansion, redirects, HTTP failures and the real
+total request deadline. New blocking fixtures also cover late-source accounting,
+independent currency completion, network quorum outage/recovery, cancellation at
+stalled proxy/TLS/header/body sockets, idle wakeup and joined worker cleanup.
 Clock regressions also cover repeated successful 64-second refetches with frozen
 wall time, expired-candle reinsertion after an empty cache, newer-candle recovery,
 and preservation of elapsed time across 100 ms snapshot ticks. Clock-correction
@@ -227,7 +275,9 @@ Production and test CXX headers use separate Cargo target directories. CMake
 serializes Rust builds, and its tests include macOS target-input validation only,
 not macOS compilation.
 
-Verified on Linux x86_64 with Rust 1.88.0, GCC 14.2.0 and Qt 6.8.2:
+Historical async implementation results on Linux x86_64 with Rust 1.88.0,
+GCC 14.2.0 and Qt 6.8.2, before the blocking transport migration. These numbers
+have not been rerun for ureq/std workers:
 
 - CMake build completed, producing the production bundle and local test harness.
 - 22 Rust tests passed with default features and 22 with all features, one test
@@ -249,6 +299,19 @@ Checks were launched sequentially with one job after checking memory/pressure an
 active compilers. Other project compilation caused waits before several checks.
 Windows/macOS builds and sustained public-network operation remain unverified.
 No commits, publication or live-wallet installation were performed.
+
+The blocking migration has only static verification so far. It has not been
+compiled, tested, linted with Clippy, or exercised through the wrapper on any
+platform. The 22 prior Rust tests and their assertions are retained, with extra
+blocking network/cleanup tests added but not run. Earlier timing, test-count and
+unload results above do not verify this migration.
+
+The currency-lane follow-up adds three unexecuted regression tests: the original
+eight early USD/EUR/GBP jobs remain stalled while complete CAD/JPY/KRW mock quorums
+publish, shared workers rotate currency queues, and full/closed queues reject
+submission without blocking. The source inventory now contains 38 test functions,
+including the seven address-fallback regressions. This is a static count, not a
+test result. Runtime scheduling, cancellation and unload remain unverified.
 
 ## Adapter references
 

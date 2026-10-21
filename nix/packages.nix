@@ -38,6 +38,11 @@ let
         "-DCMAKE_PREFIX_PATH=${target.qt}"
         "-DRUST_PROFILE=release"
         "-DRUST_TARGET=${target.triple}"
+      ] ++ pkgs.lib.optionals (platform == "linux") [
+        "-DFIAT_STATIC_OPENSSL=OFF"
+        "-DOPENSSL_INCLUDE_DIR=${pkgs.openssl.dev}/include"
+        "-DOPENSSL_SSL_LIBRARY=${pkgs.openssl.out}/lib/libssl.so"
+        "-DOPENSSL_CRYPTO_LIBRARY=${pkgs.openssl.out}/lib/libcrypto.so"
       ] ++ pkgs.lib.optionals apple (tools.macSetup target.arch).flags;
       passthru.rustTarget = target.triple;
     };

@@ -1,27 +1,55 @@
-# Standalone plugin builds
+# Independent fiat currency execution
 
-Scope: independently build this plugin without finding, fetching or building
-Silent or silent-feerate. Work on master without commits. No settings changes.
+Scope: silent-fiat only, on master without commits. Fix shared-queue starvation.
+Do not change transport sources/tests, dependencies, settings, host or SDK.
 
-1. Apply the standalone build design to silent-feerate first.
-2. Vendor the same exact eleven-header IPlugin/4.0 SDK snapshot, with working-tree
-   provenance, per-file SHA256 hashes and preserved notices.
-3. Own the same pinned native Qt, MinGW and LLVM 18 Darwin build definitions.
-   Provide real Linux, Windows and both macOS derivations with locked vendored
-   Cargo, serial builds and separate outputs, without wallet dependencies.
-4. Generate Windows imports from SDK discovery objects and static Qt archives,
-   without linking discovery objects or Qt into the production plugin.
-5. Remove checkout resolvers. Default local CMake to the SDK. Keep host integration
-   tests explicit through SILENT_TEST_SOURCE_DIR, ordinary tests Rust-only.
-6. Check provenance, syntax, recipe dry runs and isolated offline evaluation.
-   No builds, tests, CI, commits or Silent edits. Runtime compatibility remains
-   unverified until separately authorized builds and loading checks are run.
+1. Replace the single FIFO with six bounded currency queues. Reserve one fetch
+   worker for each currency; two shared workers take queued tasks in round-robin
+   currency order. Keep eight workers total. A dedicated worker never takes work
+   from another currency, so stalled USD/EUR/GBP requests cannot consume KRW,
+   CAD or JPY's reserved capacity. Shared workers still allow parallel sources
+   within a currency without waiting for its dedicated worker's network call.
+2. Protect only queue selection with a mutex and condition variable. Run network
+   calls and result sends outside the lock. Bound each queue to the source count,
+   reject overflow rather than blocking the scheduler, and retain bounded result
+   mpsc and all-source per-currency aggregation. Wake and explicitly join every
+   worker on shutdown or partial construction failure.
+3. Add a bounded std mocked-job regression for the original eight early jobs
+   (three Bitstamp, three Bitfinex, two Coinbase). Keep them stalled until healthy
+   unrelated currencies, including KRW, have completed their source accounting
+   and published. Do not require all eight stalled jobs to run simultaneously:
+   the fix deliberately prevents them occupying all eight workers. Cover shared
+   round-robin selection and queue bounds as well.
+4. Update README and this plan with actual source counts and checks. Run only
+   source formatting, locked offline metadata and static diffs/hash checks.
+   Do not run builds, tests, Clippy or CI. Preserve the fixed socket transport
+   and its regression tests byte-for-byte with feerate.
 
-## Result
+## Verification status
 
-Standalone build definitions and SDK are implemented independently of the other
-plugin. Eleven header hashes, Python/Nix parsing and recipe dry runs pass. Normal
-`just build` invokes mock nix successfully in an isolated copy with empty HOME.
-Real offline Nix evaluation passes for all four distinct target derivations with
-IFD disabled and max-jobs zero. The recursive derivation graph contains no wallet,
-bwk, spdk or qontrol build. No compilation, tests or runtime loading were run.
+Implemented six dedicated currency workers and two round-robin shared workers,
+with 14 queued tasks per currency, a maximum of eight active tasks and the
+existing 84-outcome result channel. Queue overflow returns an error without
+blocking. Shutdown closes all lanes, wakes idle workers and joins every handle.
+All-source aggregation, clocks, cancellation and transport code are unchanged.
+
+Added the saturation regression and two queue-selection/bounds tests. Updated
+the existing pool cleanup test to submit typed currency jobs. The static source
+inventory is 38 test functions, up from 35 before this fix; all 22 original test
+names remain. These counts are not execution results.
+
+Static checks performed:
+
+- Formatting only the edited Rust files with child traversal disabled, followed
+  by `cargo fmt --all -- --check`.
+- `git diff --check`.
+- `cargo metadata --offline --locked --format-version 1`, with default features
+  and with `--all-features`: 110 resolved packages in each graph, no async stack
+  or sibling checkout dependency. The unchanged lockfile has 116 entries.
+- SHA256 checks confirm Cargo.toml, Cargo.lock, socket.rs, socket/tests.rs and
+  transport/tests.rs are unchanged from task startup. The socket source and
+  its regression tests remain byte-identical to feerate.
+- Static test-name inventory and master branch check.
+
+No builds, tests, Clippy, CI or runtime unload checks were run. The saturation
+regression, worker scheduling and cleanup have not been compiled or executed.

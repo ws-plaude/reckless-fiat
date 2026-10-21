@@ -1,20 +1,25 @@
+mod pool;
+
 use crate::{
     aggregate::{aggregate, Quote, EXPIRY},
+    backend::pool::Pool,
     ffi::{Rate, Snapshot},
     sources::{Candle, Currency, Source},
     transport::{fetch, Transport},
 };
-use futures_util::{future::join_all, stream::FuturesUnordered, StreamExt};
 use std::{
     collections::BTreeMap,
-    sync::{Mutex, MutexGuard},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        mpsc::{self, Receiver, SyncSender},
+        Arc, Mutex, MutexGuard,
+    },
+    thread,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
-#[cfg(feature = "test-clock")]
-use tokio::sync::Notify;
-#[cfg(not(feature = "test-clock"))]
-use tokio::time::{interval, MissedTickBehavior};
-use tokio::{runtime::Builder, sync::watch};
+
+const CANCEL_POLL: Duration = Duration::from_millis(50);
+const QUEUE_CAPACITY: usize = Currency::ALL.len() * Source::ALL.len();
 
 #[cfg(any(not(feature = "test-clock"), test))]
 pub(crate) const POLL_INTERVAL: Duration = Duration::from_secs(64);
@@ -38,6 +43,8 @@ impl ClockReading {
 
 #[derive(Default)]
 pub(crate) struct State {
+    #[cfg(test)]
+    test_now: Option<ClockReading>,
     quotes: BTreeMap<Currency, Quote>,
     last_clock: Option<ClockReading>,
     effective_time: Duration,
@@ -54,8 +61,33 @@ pub(crate) struct PollStart {
     generation: u64,
 }
 
+#[derive(Default)]
+struct CurrencyPoll {
+    remaining: usize,
+    candles: Vec<Candle>,
+}
+
+impl CurrencyPoll {
+    fn complete(&mut self, result: Result<Vec<Candle>, &'static str>) -> bool {
+        if let Ok(candles) = result {
+            self.candles.extend(candles);
+        }
+        self.remaining -= 1;
+        self.remaining == 0
+    }
+}
+
+struct SourceResult {
+    currency: Currency,
+    candles: Result<Vec<Candle>, &'static str>,
+}
+
 impl State {
     fn now(&self) -> ClockReading {
+        #[cfg(test)]
+        if let Some(now) = self.test_now {
+            return now;
+        }
         let now = ClockReading::now();
         #[cfg(feature = "test-clock")]
         let now = ClockReading {
@@ -156,34 +188,28 @@ impl State {
 pub struct Backend {
     transport: Result<Transport, &'static str>,
     state: Mutex<State>,
-    cancel: watch::Sender<bool>,
-    #[cfg(feature = "test-transport")]
+    cancel: Arc<AtomicBool>,
+    wake: SyncSender<()>,
+    receiver: Mutex<Receiver<()>>,
+    #[cfg(any(test, feature = "test-transport"))]
     endpoint: Option<String>,
-    #[cfg(feature = "test-clock")]
-    test_poll: Notify,
 }
 
 impl Backend {
     pub(crate) fn new(proxy: &str, username: &str, password: &str) -> Self {
-        let (cancel, _) = watch::channel(false);
-        #[cfg(feature = "test-clock")]
-        let test_poll = {
-            let poll = Notify::new();
-            poll.notify_one();
-            poll
-        };
+        let (wake, receiver) = mpsc::sync_channel(1);
         Self {
             transport: Transport::validate(proxy, username, password),
             state: Mutex::new(State::default()),
-            cancel,
-            #[cfg(feature = "test-transport")]
+            cancel: Arc::new(AtomicBool::new(false)),
+            wake,
+            receiver: Mutex::new(receiver),
+            #[cfg(any(test, feature = "test-transport"))]
             endpoint: None,
-            #[cfg(feature = "test-clock")]
-            test_poll,
         }
     }
 
-    #[cfg(feature = "test-transport")]
+    #[cfg(any(test, feature = "test-transport"))]
     pub(crate) fn test_new(endpoint: String) -> Self {
         let mut backend = Self::new("", "", "");
         backend.endpoint = Some(endpoint);
@@ -209,10 +235,7 @@ impl Backend {
 
     pub fn run(&self) {
         let result = match &self.transport {
-            Ok(transport) => match Builder::new_current_thread().enable_all().build() {
-                Ok(runtime) => runtime.block_on(self.poll(transport)),
-                Err(_) => Err("could not initialize fiat worker"),
-            },
+            Ok(transport) => self.poll(transport),
             Err(error) => Err(*error),
         };
         if let Err(error) = result {
@@ -223,98 +246,180 @@ impl Backend {
         }
     }
 
-    async fn poll(&self, transport: &Transport) -> Result<(), &'static str> {
-        let mut cancel = self.cancel.subscribe();
-        if *cancel.borrow() {
+    fn poll(&self, transport: &Transport) -> Result<(), &'static str> {
+        let receiver = self
+            .receiver
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if self.cancel.load(Ordering::Relaxed) {
             return Ok(());
         }
-        let client = transport.client()?;
+        let client = transport.client(self.cancel.clone());
+        thread::scope(|scope| {
+            let mut pool = Pool::new(scope, Source::ALL.len())?;
+            let result = self.poll_rounds(&pool, &client, &receiver);
+            if result.is_err() {
+                self.cancel.store(true, Ordering::Relaxed);
+            }
+            let joined = pool.join();
+            result.and(joined)
+        })
+    }
+
+    fn poll_rounds<'scope>(
+        &'scope self,
+        pool: &Pool<'scope>,
+        client: &ureq::Agent,
+        receiver: &Receiver<()>,
+    ) -> Result<(), &'static str> {
         #[cfg(not(feature = "test-clock"))]
-        let mut timer = {
-            let mut timer = interval(POLL_INTERVAL);
-            timer.set_missed_tick_behavior(MissedTickBehavior::Skip);
-            timer
-        };
-        loop {
+        let mut next = Instant::now();
+        while !self.cancel.load(Ordering::Relaxed) {
+            self.poll_once(pool, client)?;
+            if self.cancel.load(Ordering::Relaxed) {
+                break;
+            }
             #[cfg(not(feature = "test-clock"))]
-            let tick = timer.tick();
+            {
+                next += POLL_INTERVAL;
+                let now = Instant::now();
+                while next < now {
+                    next += POLL_INTERVAL;
+                }
+                match receiver.recv_timeout(next.saturating_duration_since(Instant::now())) {
+                    Ok(()) | Err(mpsc::RecvTimeoutError::Timeout) => {}
+                    Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                }
+            }
             #[cfg(feature = "test-clock")]
-            let tick = self.test_poll.notified();
-            tokio::select! { biased; _ = cancel.changed() => return Ok(()), _ = tick => {} }
-            let start = {
-                let mut state = self.state();
-                let now = state.now();
-                state.begin_poll(now)
-            };
-            let mut currencies: FuturesUnordered<_> = Currency::ALL
-                .into_iter()
-                .map(|currency| self.fetch_currency(&client, currency, start.wall))
-                .collect();
-            loop {
-                let next = tokio::select! { biased; _ = cancel.changed() => return Ok(()), result = currencies.next() => result };
-                let Some((currency, candles)) = next else {
-                    break;
-                };
-                let mut state = self.state();
-                let now = state.now();
-                state.update(currency, &candles, start, now);
+            if receiver.recv().is_err() {
+                break;
             }
         }
+        Ok(())
     }
 
-    async fn fetch_currency(
-        &self,
-        client: &reqwest::Client,
-        currency: Currency,
-        now: u64,
-    ) -> (Currency, Vec<Candle>) {
-        let requests = Source::ALL
+    fn poll_once<'scope>(
+        &'scope self,
+        pool: &Pool<'scope>,
+        client: &ureq::Agent,
+    ) -> Result<(), &'static str> {
+        let start = {
+            let mut state = self.state();
+            let now = state.now();
+            state.begin_poll(now)
+        };
+        let mut pending: BTreeMap<Currency, CurrencyPoll> = Currency::ALL
             .into_iter()
-            .filter(|source| source.supports(currency))
-            .map(|source| self.fetch_source(client, source, currency, now));
-        let mut candles = Vec::new();
-        // Wait for every source, including failures, before choosing this currency's median.
-        for result in join_all(requests).await {
-            match result {
-                Ok(observations) => candles.extend(observations),
-                Err(_error) => { /* A failed exchange contributes no observation. */ }
+            .map(|currency| (currency, CurrencyPoll::default()))
+            .collect();
+        let (sender, receiver) = mpsc::sync_channel(QUEUE_CAPACITY);
+        for source in Source::ALL {
+            for currency in Currency::ALL
+                .into_iter()
+                .filter(|currency| source.supports(*currency))
+            {
+                pending.entry(currency).or_default().remaining += 1;
+                let sender = sender.clone();
+                let client = client.clone();
+                pool.execute(
+                    currency,
+                    Box::new(move || {
+                        if !self.cancel.load(Ordering::Relaxed) {
+                            let candles = self.fetch_source(&client, source, currency, start.wall);
+                            let _ = sender.send(SourceResult { currency, candles });
+                        }
+                    }),
+                )?;
             }
         }
-        (currency, candles)
+        drop(sender);
+        while !pending.is_empty() && !self.cancel.load(Ordering::Relaxed) {
+            match receiver.recv_timeout(CANCEL_POLL) {
+                Ok(result) => {
+                    if self.cancel.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    if let Some(poll) = pending.get_mut(&result.currency) {
+                        if poll.complete(result.candles) {
+                            let mut state = self.state();
+                            let now = state.now();
+                            state.update(result.currency, &poll.candles, start, now);
+                            pending.remove(&result.currency);
+                        }
+                    }
+                }
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+                Err(mpsc::RecvTimeoutError::Disconnected) => {
+                    return Err("fiat source results disconnected")
+                }
+            }
+        }
+        Ok(())
     }
 
-    async fn fetch_source(
+    fn fetch_source(
         &self,
-        client: &reqwest::Client,
+        client: &ureq::Agent,
         source: Source,
         currency: Currency,
         now: u64,
     ) -> Result<Vec<Candle>, &'static str> {
         let urls = source.urls(currency, now)?;
-        #[cfg(feature = "test-transport")]
+        #[cfg(any(test, feature = "test-transport"))]
         let urls = match &self.endpoint {
             Some(endpoint) => vec![format!("{endpoint}/{source:?}/{}", currency.code())],
             None => urls,
         };
-        let requests = urls.iter().map(|url| async {
-            let body = fetch(client, url).await?;
-            let observed = {
-                let mut state = self.state();
-                let reading = state.now();
-                state.expire(reading);
-                reading.wall
-            };
-            source.parse(currency, &body, now.min(observed))
-        });
+        self.fetch_source_urls(client, &urls, source, currency, now)
+    }
+
+    fn fetch_source_urls(
+        &self,
+        client: &ureq::Agent,
+        urls: &[String],
+        source: Source,
+        currency: Currency,
+        now: u64,
+    ) -> Result<Vec<Candle>, &'static str> {
         let mut candles = Vec::new();
-        for result in join_all(requests).await {
-            candles.extend(result?);
+        let mut failure = None;
+        for url in urls {
+            if self.cancel.load(Ordering::Relaxed) {
+                return Err("fiat request cancelled");
+            }
+            match self.fetch_candles(client, url, source, currency, now) {
+                Ok(observations) => candles.extend(observations),
+                Err(error) => failure = Some(error),
+            }
         }
-        Ok(candles)
+        match failure {
+            Some(error) => Err(error),
+            None => Ok(candles),
+        }
+    }
+
+    fn fetch_candles(
+        &self,
+        client: &ureq::Agent,
+        url: &str,
+        source: Source,
+        currency: Currency,
+        now: u64,
+    ) -> Result<Vec<Candle>, &'static str> {
+        let body = fetch(client, url)?;
+        let observed = {
+            let mut state = self.state();
+            let reading = state.now();
+            state.expire(reading);
+            reading.wall
+        };
+        source.parse(currency, &body, now.min(observed))
     }
 
     pub fn cancel(&self) {
-        self.cancel.send_replace(true);
+        self.cancel.store(true, Ordering::Relaxed);
+        let _ = self.wake.try_send(());
     }
     pub fn snapshot(&self) -> Snapshot {
         let mut state = self.state();
@@ -337,9 +442,9 @@ impl Backend {
             None => false,
         }
     }
-    #[cfg(feature = "test-clock")]
+    #[cfg(any(test, feature = "test-clock"))]
     pub fn test_request_poll(&self) {
-        self.test_poll.notify_one();
+        let _ = self.wake.try_send(());
     }
 }
 

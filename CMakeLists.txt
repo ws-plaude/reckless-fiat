@@ -10,6 +10,20 @@ set(CMAKE_JOB_POOL_COMPILE compile_serial)
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
 find_package(Threads REQUIRED)
 find_program(CARGO cargo REQUIRED)
+set(FIAT_TLS_ENV)
+if(NOT WIN32 AND NOT APPLE)
+    option(FIAT_STATIC_OPENSSL "Link native TLS against static OpenSSL" OFF)
+    set(OPENSSL_USE_STATIC_LIBS ${FIAT_STATIC_OPENSSL})
+    find_package(OpenSSL REQUIRED)
+    get_filename_component(FIAT_OPENSSL_LIB_DIR "${OPENSSL_SSL_LIBRARY}" DIRECTORY)
+    if(FIAT_STATIC_OPENSSL)
+        set(FIAT_OPENSSL_STATIC 1)
+    else()
+        set(FIAT_OPENSSL_STATIC 0)
+    endif()
+    set(FIAT_TLS_ENV OPENSSL_NO_VENDOR=1 OPENSSL_STATIC=${FIAT_OPENSSL_STATIC}
+        OPENSSL_INCLUDE_DIR=${OPENSSL_INCLUDE_DIR} OPENSSL_LIB_DIR=${FIAT_OPENSSL_LIB_DIR})
+endif()
 set(SILENT_SDK "${CMAKE_CURRENT_SOURCE_DIR}/sdk/include")
 include(cmake/HostImports.cmake)
 set(RUST_TARGET "" CACHE STRING "Rust target matching the C++ toolchain")
@@ -48,6 +62,7 @@ function(add_fiat_rust target directory)
         COMMAND ${CMAKE_COMMAND} -E env CARGO_BUILD_JOBS=1 CMAKE_BUILD_PARALLEL_LEVEL=1
             CARGO_TARGET_DIR=${directory} CARGO_ENCODED_RUSTFLAGS=-Crelocation-model=pic
             CC=${CMAKE_C_COMPILER} CXX=${CMAKE_CXX_COMPILER}
+            ${FIAT_TLS_ENV}
             ${CARGO} build --locked -j 1 --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml" ${RUST_ARGS} ${ARGN}
         BYPRODUCTS "${library}" "${directory}/cxxbridge/silent-fiat/src/lib.rs.h"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" JOB_POOL compile_serial VERBATIM)
@@ -60,7 +75,7 @@ function(fiat_native_libraries target)
     elseif(WIN32)
         target_link_libraries(${target} PRIVATE ws2_32 userenv bcrypt ntdll advapi32 crypt32 secur32 iphlpapi)
     else()
-        target_link_libraries(${target} PRIVATE m)
+        target_link_libraries(${target} PRIVATE OpenSSL::SSL OpenSSL::Crypto m)
     endif()
 endfunction()
 
