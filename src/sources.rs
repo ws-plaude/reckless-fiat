@@ -366,4 +366,4 @@ fn iso(time: u64) -> Result<String, &'static str> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

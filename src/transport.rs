@@ -77,7 +77,6 @@ impl Transport {
                     .build(),
             )
             .timeout_global(Some(REQUEST_TIMEOUT))
-            .timeout_connect(Some(CONNECT_TIMEOUT))
             .max_redirects(0)
             .http_status_as_error(false)
             .max_idle_connections(0)
