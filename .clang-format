@@ -1,0 +1,15 @@
+BasedOnStyle: LLVM
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+BreakBeforeBraces: Attach
+AllowShortFunctionsOnASingleLine: None
+PointerAlignment: Right
+ColumnLimit: 100
+MaxEmptyLinesToKeep: 1
+SeparateDefinitionBlocks: Always
+PackConstructorInitializers: CurrentLine
+IndentAccessModifiers: false
+AccessModifierOffset: -4
+SortIncludes: CaseSensitive
+IncludeBlocks: Preserve

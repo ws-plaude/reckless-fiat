@@ -1,0 +1,6 @@
+{
+    "id": "fiat",
+    "name": "Fiat prices",
+    "version": "0.1.0",
+    "description": "Local three-exchange BTC fiat candle consensus"
+}
