@@ -52,7 +52,7 @@ function(add_fiat_rust target directory)
         COMMAND ${CMAKE_COMMAND} -E env CARGO_BUILD_JOBS=1 CMAKE_BUILD_PARALLEL_LEVEL=1
             CARGO_TARGET_DIR=${directory} CARGO_ENCODED_RUSTFLAGS=-Crelocation-model=pic
             CC=${CMAKE_C_COMPILER} CXX=${CMAKE_CXX_COMPILER}
-            ${CARGO} build -j 1 --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml" ${RUST_ARGS} ${ARGN}
+            ${CARGO} build --locked -j 1 --manifest-path "${CMAKE_CURRENT_SOURCE_DIR}/Cargo.toml" ${RUST_ARGS} ${ARGN}
         BYPRODUCTS "${library}" "${directory}/cxxbridge/silent-fiat/src/lib.rs.h"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" JOB_POOL compile_serial VERBATIM)
 endfunction()

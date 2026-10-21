@@ -1,6 +1,6 @@
 # Silent fiat prices
 
-Independent Rust price aggregation with a thin Qt/CXX `IPlugin/3.0` / `IFeed/3.0`
+Independent Rust price aggregation with a thin Qt/CXX `IPlugin/4.0` / `IFeed/3.0`
 runtime plugin. No server, database, backfill, settings, UI or persistence.
 All six currencies are advertised: USD, EUR, GBP, CAD, JPY and KRW.
 
@@ -107,13 +107,55 @@ Core/Gui/Widgets headers, and matching Silent and qontrol checkouts. The plugin
 resolves Qt and interface symbols from the host rather than linking another Qt
 runtime. Match the host's Qt version, architecture and C++ ABI.
 
-Cargo's incompatible-Rust-version fallback resolver is enabled. A locally
-generated lockfile is ignored; if it contains newer incompatible packages, run
-`cargo update` with the supported toolchain.
+Cargo's incompatible-Rust-version fallback resolver is enabled. `Cargo.lock` is
+kept for reproducible plugin releases. CMake uses `cargo build --locked`; update
+the lock deliberately with the supported toolchain when changing dependencies.
 
 Every CMake build invokes Cargo for the required production/test Rust targets.
 Cargo's incremental checks decide whether to rebuild, including after `cargo update`.
-The lockfile need not exist at CMake configure time; Cargo generates it on first build.
+The checked-in lockfile must match the manifest.
+
+### Nix builds from Linux x86_64
+
+`just build`, `just build-win`, `just build-apple-arm` and `just build-apple-x86`
+build Linux x86_64, Windows x86_64, macOS ARM64 and macOS x86_64 respectively.
+`just build-apple` builds both Apple targets; `just build-all` builds all four
+sequentially. Nix, Cargo and CMake are limited to one job. `NIX` can override the
+Nix executable. Local `build-local`, `test`, `lint` and `clean` recipes remain available.
+
+Bundles are under `result-linux/fiat`, `result-windows/fiat`,
+`result-apple-arm/fiat` and `result-apple-x86/fiat`. Each contains the JSON
+manifest and a `.so`, `.dll` or `.dylib`. Nothing is installed into a wallet.
+
+The flake uses Silent's shared plugin builder: the host's exact Qt 6.6.3 headers,
+MinGW or LLVM 18/Apple SDK, and matching Rust targets. Cargo dependencies are
+vendored from `Cargo.lock`. Windows also builds the locked Silent executable to
+obtain its `libsilent_host_exports.a`; use that executable with the plugin.
+The other platforms must also use a host built from the same Silent input.
+
+This is a sibling-source development workflow, not a reproducible release pin.
+Clone a matching Silent checkout at `../silent`, including `lib.mkPluginPackages`
+in its flake, `scripts/plugin-nix.py`, and IPlugin/4.0 headers. Python 3, Git, Just
+and Nix with flakes are required. Another location can be selected with
+`SILENT_SOURCE_DIR=/path/to/silent just build`.
+
+All Nix recipes use that shared script. It copies Git-tracked and non-ignored
+untracked files from both working trees into temporary source directories. Ignored
+build trees and `.git` are excluded; dirty source edits are included. It overrides
+the `path:../silent` input for that invocation and passes `--no-write-lock-file`.
+The temporary directories are removed afterward. No private store path is recorded
+in either flake or lock; remote dependencies remain locked. Changes to local source
+change the build, and the host must match the selected source and dependencies.
+
+Use the recipes rather than bare `nix build .#linux`: pure flake evaluation cannot
+read a sibling outside the flake source root on Nix 2.33.1. For evaluation only:
+`python3 -I ../silent/scripts/plugin-nix.py eval packages.x86_64-linux.linux.drvPath --raw --offline --option allow-import-from-derivation false --max-jobs 0`.
+No host revision is published by this workflow.
+
+These Nix builds and Windows/macOS runtime loading have not been verified.
+Defining a cross build does not establish static-Qt host loader support.
+
+### Local build
 
 Before each build or test, check available memory, memory pressure and active
 compilers. Wait for other project builds to finish. Run all commands sequentially.
