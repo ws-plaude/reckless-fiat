@@ -1,6 +1,6 @@
 # Silent fiat prices
 
-Independent Rust price aggregation with a thin Qt/CXX `IPlugin/3.0` / `IFeed/3.0`
+Independent Rust price aggregation with a thin Qt/CXX `IPlugin/4.0` / `IFeed/3.0`
 runtime plugin. No server, database, backfill, settings, UI or persistence.
 All six currencies are advertised: USD, EUR, GBP, CAD, JPY and KRW.
 
@@ -179,9 +179,11 @@ Only nixpkgs, rust-overlay, qt_static, qtbase and qtsvg are flake inputs.
 Just and Nix are required; Nix supplies the remaining build tools.
 
 The exact eleven-header SDK targets Silent commit
-`fdb225a5e28a04d21321cc9ad800ec0316a1a071`, with immutable provenance in
-[`sdk/README.md`](sdk/README.md). It uses IPlugin/3.0 and IFeed/3.0, not the
-incompatible newer IPlugin/4.0 interfaces. Match the host's Qt and compiler ABI
+`c5375cd47a1410d57fd433b3e511e4f36bd9f50b`, with immutable provenance in
+[`sdk/README.md`](sdk/README.md). It uses IPlugin/4.0 and IFeed/3.0. Older
+IPlugin/3.0 hosts, including `fdb225a`, cannot load this plugin and must upgrade.
+The SDK is not downgraded to support them. This change does not establish that
+the reported crash is resolved. Match the host's Qt and compiler ABI
 as well; the interface version string alone is not sufficient.
 
 Windows generates a `silent.exe` import archive from target-compiled SDK moc

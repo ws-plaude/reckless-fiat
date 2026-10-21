@@ -112,6 +112,10 @@ public:
         unsupported();
     }
 
+    [[nodiscard]] auto transactions(IModule *) -> ITransactions * override {
+        unsupported();
+    }
+
     auto requestAccess(IModule *, plugin::Access) -> plugin::Access override {
         unsupported();
     }
