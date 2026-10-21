@@ -1,6 +1,6 @@
 # Silent fiat prices
 
-Independent Rust price aggregation with a thin Qt/CXX `IPlugin/4.0` / `IFeed/3.0`
+Independent Rust price aggregation with a thin Qt/CXX `IPlugin/3.0` / `IFeed/3.0`
 runtime plugin. No server, database, backfill, settings, UI or persistence.
 All six currencies are advertised: USD, EUR, GBP, CAD, JPY and KRW.
 
@@ -178,10 +178,11 @@ are vendored from `Cargo.lock`. No Silent, bwk, spdk or qontrol build is involve
 Only nixpkgs, rust-overlay, qt_static, qtbase and qtsvg are flake inputs.
 Just and Nix are required; Nix supplies the remaining build tools.
 
-The exact eleven-header SDK and its working-tree provenance are recorded in
-[`sdk/README.md`](sdk/README.md). It advertises IPlugin/4.0 but includes interface
-changes after the recorded base commit. Use a host matching these headers and
-toolchain, not merely the same interface version string.
+The exact eleven-header SDK targets Silent commit
+`fdb225a5e28a04d21321cc9ad800ec0316a1a071`, with immutable provenance in
+[`sdk/README.md`](sdk/README.md). It uses IPlugin/3.0 and IFeed/3.0, not the
+incompatible newer IPlugin/4.0 interfaces. Match the host's Qt and compiler ABI
+as well; the interface version string alone is not sufficient.
 
 Windows generates a `silent.exe` import archive from target-compiled SDK moc
 discovery objects and matching static Qt exports. No wallet executable is built

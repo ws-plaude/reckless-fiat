@@ -1,41 +1,47 @@
 # Silent feed SDK snapshot
 
-These eleven headers are byte-for-byte copies of the user's Silent working tree
-on branch `musig`, based on commit
-`fdb225a5e28a04d21321cc9ad800ec0316a1a071`. This is a **working-tree snapshot**,
-not the contents of that immutable commit. In particular, it includes the new
-`Host::transactions` virtual method and current generated bridge types.
-`SHA256SUMS` records each source path and its content hash. Verify from `include/`
-with `sha256sum -c ../SHA256SUMS`.
+Ten headers are exact Git blobs from Silent commit
+`fdb225a5e28a04d21321cc9ad800ec0316a1a071`. The eleventh,
+`lib/qontrol/src/common.h`, is from qontrol commit
+`dfc65d17ddb7e04f242cc53cedc59c06f0a7700e`, pinned by that Silent commit's
+`flake.lock`. Its source NAR hash is
+`sha256-lJ1+DKEYTXCmJHDd/+5sZTmpaksXWeOZHbvlbgvOSXg=`.
+No header comes from a mutable checkout.
 
-Snapshot refreshed at 2026-10-21 01:29:29 UTC. Each host header was read once;
-both plugin repositories use the same captured bytes. The SHA256 of the exact
-`SHA256SUMS` file is
-`c5d87c27fea1f1a01cec230c100f4af3fd21ec74a810f7ba1eb9b0b606a1d899`.
-This identifies the header snapshot, not the entire host working tree. It includes
-the current `cancelRequest` formatting, `SpendAvailability`, signing stages and
-coordination session identifiers. The host was not locked; concurrent edits can
-invalidate a later strict host check, which requires another snapshot refresh.
+`SHA256SUMS` records the eleven original paths and their content hashes. Verify
+from `include/` with `sha256sum -c ../SHA256SUMS`. To check provenance, compare
+each Silent header with `git show <commit>:<path>` and common.h with the locked
+qontrol source's `src/common.h`.
 
-The preserved paths contain the full header closure for these feed plugins:
-IPlugin/4.0, IFeed/3.0, their instance/account/signer/theme declarations, palette,
-types, generated self-contained CXX header and qontrol connection constants.
-No declarations were reduced or recreated. No wallet or qontrol implementation
-is built. The host must match this snapshot's layouts, Qt and compiler ABI;
-the IPlugin version string alone does not prove compatibility with older hosts.
+`python3 -I scripts/verify-sdk.py /path/to/silent /path/to/qontrol-source`
+checks all eleven headers against the committed Silent blobs and the qontrol
+source NAR hash. It rejects changed checksums, missing or extra headers and
+sources from another revision. It does not compile or run the plugin.
 
-`lib/include/silent.h` embeds CXX runtime declarations. The Silent lock records
-CXX 1.0.194 (crates.io checksum
+The preserved declarations target IPlugin/3.0, IFeed/3.0 and IInstance/1.0,
+including the exact Host virtual-method order. They do not include the newer
+Host::transactions slot. Both Q_PLUGIN_METADATA and Q_INTERFACES use the SDK's
+IPlugin declaration; no separate IID override is used. Newer IPlugin/4.0 hosts
+are not supported by this snapshot. Match Qt, architecture and compiler ABI too.
+
+The full interface closure, palette and qontrol connection constants are kept
+without reducing declarations. The committed generated `lib/include/silent.h`
+is retained for snapshot completeness, but these feed interfaces do not include
+it. No wallet or qontrol implementation is built. Optional host integration
+requires matching headers; an absent ignored qontrol checkout uses the pinned
+vendored common.h, still checked against SHA256SUMS.
+When compiling the real coordinator, its Qontrol aggregate include also needs
+the full locked framework source. Pass `-DQONTROL_SOURCE_DIR=/path/to/qontrol`
+if the host fixture has no ignored qontrol checkout. No framework build is needed.
+
+The target Silent lock records CXX 1.0.194 (crates.io checksum
 `747d8437319e3a2f43d93b341c137927ca70c0f5dabeea7a005a73665e247c7e`).
-The unmodified MIT and Apache-2.0 license texts from the installed CXX 1.0.194
-crate are in `licenses/`; CXX permits either license. Existing header notices
-are preserved. No new license is assigned to Silent or qontrol by this snapshot.
+The unmodified MIT and Apache-2.0 license texts from CXX 1.0.194 are in
+`licenses/`; CXX permits either license. Existing header notices are preserved.
+No new license is assigned to Silent or qontrol by this snapshot.
 
-`nix/toolchains.nix` in the repository is adapted from the Qt/toolchain portions
-of the same Silent working-tree flake. Its inputs are pinned independently in
-this repository's lock. The Windows import generator follows the exclusions in
-Silent's `scripts/gen_host_exports.sh`, using the same Core/Gui/Widgets/Svg static
-archives. It uses target-compiled SDK moc objects and a discovery-only Host::get
-definition to obtain symbol names, not guessed decorations or a wallet binary.
-Neither those objects nor Qt archives are linked into the production plugin.
-Data imports are marked DATA in the generated definition for MinGW auto-import.
+`nix/toolchains.nix` is adapted from Silent's Qt/toolchain definitions and pinned
+independently by this repository's lock. Windows import discovery uses SDK moc
+objects and matching static Qt Core/Gui/Widgets/Svg exports, not a wallet binary.
+Discovery objects and Qt archives are not linked into the production plugin.
+Data imports are marked DATA for MinGW auto-import.
