@@ -1,0 +1,9 @@
+{
+    global:
+        extern "C++" {
+            *PluginLibrary*;
+            *PriceFeed*;
+            "rust::cxxbridge1::Box<FeedState>::drop()";
+        };
+    local: *;
+};

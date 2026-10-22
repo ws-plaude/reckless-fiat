@@ -9,6 +9,7 @@ set_property(GLOBAL PROPERTY JOB_POOLS compile_serial=1)
 set(CMAKE_JOB_POOL_COMPILE compile_serial)
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets)
 find_package(Threads REQUIRED)
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
 find_program(CARGO cargo REQUIRED)
 set(FIAT_TLS_ENV)
 if(NOT WIN32 AND NOT APPLE)
@@ -84,8 +85,8 @@ function(add_fiat_plugin target rust_target rust_dir)
     add_dependencies(${target} ${rust_target})
     set_target_properties(${target} PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN YES
         LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${target}" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${target}")
-    target_include_directories(${target} PRIVATE "${SILENT_SDK}/src" "${SILENT_SDK}/lib/include"
-        "${SILENT_SDK}/lib/qontrol/src" "${rust_dir}/cxxbridge")
+    target_include_directories(${target} PRIVATE "${SILENT_SDK}/src" "${SILENT_SDK}/lib/qontrol/src"
+        "${rust_dir}/cxxbridge")
     foreach(component Core Gui Widgets)
         get_target_property(qt_includes Qt6::${component} INTERFACE_INCLUDE_DIRECTORIES)
         get_target_property(qt_definitions Qt6::${component} INTERFACE_COMPILE_DEFINITIONS)
@@ -108,10 +109,40 @@ endfunction()
 
 add_fiat_rust(fiat_rust "${CMAKE_BINARY_DIR}/cargo")
 add_fiat_plugin(fiat fiat_rust "${CMAKE_BINARY_DIR}/cargo")
-add_custom_command(TARGET fiat POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
-    "${CMAKE_CURRENT_SOURCE_DIR}/cpp/fiat.json" "$<TARGET_FILE_DIR:fiat>/fiat.json")
-install(TARGETS fiat LIBRARY DESTINATION fiat RUNTIME DESTINATION fiat)
-install(FILES cpp/fiat.json DESTINATION fiat)
+
+# The single importable bundle. Its compatibility block comes from the built library's
+# Qt metadata and must match the Qt and plugin IID this build used.
+file(STRINGS "${SILENT_SDK}/src/interfaces/module.h" iid_line REGEX "^#define SILENT_IPlugin_IID ")
+string(REGEX REPLACE "^#define SILENT_IPlugin_IID \"([^\"]+)\"$" "\\1" FIAT_IID "${iid_line}")
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(FIAT_TARGET_OS linux)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+    set(FIAT_TARGET_OS windows)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    set(FIAT_TARGET_OS macos)
+else()
+    message(FATAL_ERROR "Unsupported plugin target OS ${CMAKE_SYSTEM_NAME}")
+endif()
+if(NOT FIAT_IID OR NOT DEFINED Qt6Core_VERSION_MINOR)
+    message(FATAL_ERROR "Cannot determine the SDK plugin IID or the Qt Core version")
+endif()
+get_property(multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+if(multi_config)
+    set(FIAT_BUNDLE "${CMAKE_BINARY_DIR}/$<CONFIG>/fiat.silent")
+else()
+    set(FIAT_BUNDLE "${CMAKE_BINARY_DIR}/fiat.silent")
+endif()
+add_custom_command(OUTPUT "${FIAT_BUNDLE}"
+    COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/scripts/bundle.py"
+        --metadata "${CMAKE_CURRENT_SOURCE_DIR}/cpp/fiat.json" --version "${PROJECT_VERSION}"
+        --library "$<TARGET_FILE:fiat>" --iid "${FIAT_IID}"
+        --qt-version "${Qt6Core_VERSION_MAJOR}.${Qt6Core_VERSION_MINOR}" --target-os ${FIAT_TARGET_OS}
+        --output "${FIAT_BUNDLE}"
+    DEPENDS fiat "$<TARGET_FILE:fiat>" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/bundle.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/cpp/fiat.json"
+    VERBATIM)
+add_custom_target(fiat_bundle ALL DEPENDS "${FIAT_BUNDLE}")
+install(FILES "${FIAT_BUNDLE}" DESTINATION .)
 
 option(FIAT_TESTS "Build local wrapper and host-loader tests" OFF)
 if(FIAT_TESTS)
@@ -134,23 +165,38 @@ if(FIAT_TESTS)
             set_tests_properties(apple_target_${case} PROPERTIES WILL_FAIL TRUE)
         endif()
     endforeach()
+    add_test(NAME fiat_bundle COMMAND Python3::Interpreter -I
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/bundle_cases.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/scripts/bundle.py" "$<TARGET_FILE:fiat>" "${FIAT_IID}"
+        "${Qt6Core_VERSION_MAJOR}.${Qt6Core_VERSION_MINOR}" ${FIAT_TARGET_OS} "${PROJECT_VERSION}"
+        "${CMAKE_CURRENT_SOURCE_DIR}/cpp/fiat.json")
     add_fiat_rust(fiat_test_rust "${CMAKE_BINARY_DIR}/cargo-test" --features test-clock,test-transport)
     add_dependencies(fiat_test_rust fiat_rust)
     add_fiat_plugin(fiat_loader_fixture fiat_test_rust "${CMAKE_BINARY_DIR}/cargo-test")
     target_compile_definitions(fiat_loader_fixture PRIVATE FIAT_TEST_TRANSPORT FIAT_LOADER_FIXTURE)
     target_include_directories(fiat_loader_fixture PRIVATE tests)
-    add_executable(fiat_wrapper_test tests/wrapper.cpp cpp/FiatPlugin.cpp cpp/FiatPlugin.h
-        "${SILENT_SOURCE_DIR}/src/interfaces/feed.h" "${SILENT_SOURCE_DIR}/src/interfaces/module.h"
-        "${SILENT_SOURCE_DIR}/src/interfaces/host.h"
+    # The host's admission and price coordinator call its Rust library. This shared
+    # fixture exports only the host classes, so its CXX runtime cannot clash with the
+    # backend's.
+    add_library(fiat_host_fixture SHARED
         "${SILENT_SOURCE_DIR}/src/host/PriceFeedCoordinator.cpp" "${SILENT_SOURCE_DIR}/src/host/PriceFeedCoordinator.h"
         "${SILENT_SOURCE_DIR}/src/host/PluginLibrary.cpp" "${SILENT_SOURCE_DIR}/src/host/PluginLibrary.h")
+    target_include_directories(fiat_host_fixture PUBLIC "${SILENT_SOURCE_DIR}/src" "${SILENT_SOURCE_DIR}/lib/include"
+        "${QONTROL_SOURCE_DIR}/src" "${QONTROL_SOURCE_DIR}/include")
+    target_link_libraries(fiat_host_fixture PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets
+        "${SILENT_SOURCE_DIR}/lib/libsilent.a" udev)
+    target_link_options(fiat_host_fixture PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/tests/host_fixture.map")
+    set_property(TARGET fiat_host_fixture APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/host_fixture.map")
+    fiat_native_libraries(fiat_host_fixture)
+    add_executable(fiat_wrapper_test tests/wrapper.cpp cpp/FiatPlugin.cpp cpp/FiatPlugin.h
+        "${SILENT_SOURCE_DIR}/src/interfaces/feed.h" "${SILENT_SOURCE_DIR}/src/interfaces/module.h"
+        "${SILENT_SOURCE_DIR}/src/interfaces/host.h")
     add_dependencies(fiat_wrapper_test fiat fiat_loader_fixture fiat_test_rust)
     set_target_properties(fiat_wrapper_test PROPERTIES ENABLE_EXPORTS ON)
     target_compile_definitions(fiat_wrapper_test PRIVATE FIAT_TEST_TRANSPORT FIAT_TEST_CLOCK)
-    target_include_directories(fiat_wrapper_test PRIVATE cpp tests "${SILENT_SOURCE_DIR}/src" "${SILENT_SOURCE_DIR}/lib/include"
-        "${QONTROL_SOURCE_DIR}/src" "${QONTROL_SOURCE_DIR}/include" "${CMAKE_BINARY_DIR}/cargo-test/cxxbridge")
-    target_link_libraries(fiat_wrapper_test PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Qt6::Test
-        "${CMAKE_BINARY_DIR}/cargo-test/${RUST_SUBDIR}/${RUST_NAME}")
+    target_include_directories(fiat_wrapper_test PRIVATE cpp tests "${CMAKE_BINARY_DIR}/cargo-test/cxxbridge")
+    target_link_libraries(fiat_wrapper_test PRIVATE fiat_host_fixture Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network
+        Qt6::Test "${CMAKE_BINARY_DIR}/cargo-test/${RUST_SUBDIR}/${RUST_NAME}")
     fiat_native_libraries(fiat_wrapper_test)
     add_test(NAME fiat_wrapper COMMAND fiat_wrapper_test "$<TARGET_FILE:fiat>" "$<TARGET_FILE:fiat_loader_fixture>")
     set_tests_properties(fiat_wrapper PROPERTIES TIMEOUT 45 RUN_SERIAL TRUE)

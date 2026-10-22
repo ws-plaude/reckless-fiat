@@ -1,7 +1,7 @@
 # Silent fiat prices
 
-Independent Rust price aggregation with a thin Qt/CXX `IPlugin/4.0` / `IFeed/3.0`
-runtime plugin. No server, database, backfill, settings, UI or persistence.
+Independent Rust price aggregation with a thin Qt/CXX `IPlugin/8.0` / `IFeed/3.0`
+runtime plugin, distributed as one bundle file. No server, database, backfill, settings, UI or persistence.
 All six currencies are advertised: USD, EUR, GBP, CAD, JPY and KRW.
 
 **CAD is unavailable with current verified coverage.** Kraken and NDAX responded
@@ -143,10 +143,13 @@ default/all features, static diff checks and byte comparison with feerate passed
 ## Build
 
 Build and verify locally using Rust/Cargo 1.88+, CMake 3.22+, C++20, Qt6
-Core/Gui/Widgets headers. Linux also needs OpenSSL development files and pkg-config.
+Core/Gui/Widgets headers and Python 3 for packaging. Linux also needs OpenSSL
+development files and pkg-config.
 NativeTls uses Schannel on Windows and Security.framework on macOS. No Silent checkout is needed. The plugin
 resolves Qt and interface symbols from the host rather than linking another Qt
-runtime. Match the host's Qt version, architecture and C++ ABI.
+runtime. Match the host's Qt version, architecture and C++ ABI. A local build
+loads its C++ runtime and OpenSSL from the system library paths; only Qt and
+qontrol come from Silent.
 
 Cargo's incompatible-Rust-version fallback resolver is enabled. `Cargo.lock` is
 kept for reproducible plugin releases. CMake uses `cargo build --locked`; update
@@ -160,6 +163,32 @@ Every CMake build invokes Cargo for the required production/test Rust targets.
 Cargo's incremental checks decide whether to rebuild, including after `cargo update`.
 The checked-in lockfile must match the manifest.
 
+### Bundle
+
+Every build produces one importable ZIP bundle, `fiat.silent`. Silent detects the
+format from the content, so the extension is only a convention and the file can be
+renamed. The bundle holds exactly two entries and no directory records:
+
+- `manifest.json`: `format_version` 1, the `id`, `name`, `version`, `description`,
+  `author` and `capabilities` of `cpp/fiat.json`, the native `entry` and an empty
+  `translations` list. The plugin ships no catalogs. `capabilities` is `["feed"]`:
+  its instance implements the existing IFeed price interface. This is metadata
+  only; it selects nothing in Silent.
+- `payload/<library>`: `libfiat.so`, `libfiat.dll` or `libfiat.dylib`.
+
+`scripts/bundle.py` rejects duplicate or unknown metadata keys, missing or empty
+strings, an invalid id and a version other than the CMake project version.
+
+`entry.compatibility` declares `iid`, `target_os`, `target_arch`, `qt_major`,
+`qt_minor` and `arch_requirements`. They are read from the Qt metadata record of the
+linked library itself (the ELF note, PE section or Mach-O section), and `target_os`
+and `target_arch` from the library's format and machine. Packaging fails unless
+exactly one record exists, its IID equals the SDK's `SILENT_IPlugin_IID`, its Qt
+major/minor equal the Qt Core version CMake found, and its format matches the CMake
+target system. Silent refuses a bundle whose manifest disagrees with its library. Packaging reads
+the library and never loads it. Entries carry a fixed timestamp, so identical
+inputs give an identical bundle.
+
 ### Nix builds from Linux x86_64
 
 `just build`, `just build-win`, `just build-apple-arm` and `just build-apple-x86`
@@ -168,9 +197,38 @@ build Linux x86_64, Windows x86_64, macOS ARM64 and macOS x86_64 respectively.
 sequentially. Nix, Cargo and CMake are limited to one job.
 Local `build-local`, `test`, `lint` and `clean` recipes remain available.
 
-Bundles are under `result-linux/fiat`, `result-windows/fiat`,
-`result-apple-arm/fiat` and `result-apple-x86/fiat`. Each contains the JSON
-manifest and a `.so`, `.dll` or `.dylib`. Nothing is installed into a wallet.
+The bundles are `result-linux/fiat.silent`, `result-windows/fiat.silent`,
+`result-apple-arm/fiat.silent` and `result-apple-x86/fiat.silent`. No loose library
+or JSON is installed. Nothing is installed into a wallet.
+
+The bundle is not standalone. Qt and qontrol come from the Silent process: the
+plugin compiles against the host's static Qt 6.6.3 headers and links neither. The
+library brings its own runtime dependencies:
+
+- Linux: libstdc++, libgcc_s, glibc and the shared OpenSSL, loaded through the
+  library's RUNPATH, which a Nix build points into `/nix/store`.
+- Windows: libstdc++-6.dll, libgcc_s_seh-1.dll and libmcfgthread-1.dll from the
+  MinGW toolchain, any DLL of a build input, and Windows system DLLs. The bundle
+  does not carry the toolchain DLLs: Windows finds them by name among the modules
+  already loaded in Silent or next to `silent.exe`, never in the store, so the
+  bundle alone is not portable. Nothing here checks that a Silent release ships
+  matching versions. The build fails on any other import that is not `silent.exe`
+  or a known Windows system DLL.
+- macOS: the system libc++ and frameworks only. The build fails if the library
+  loads anything else or carries an rpath.
+
+The Nix build installs the library loose, lets the stdenv fixups (strip, RPATH
+shrinking, tmpdir audit, DLL linking) process it, and packs the bundle last. Before
+packing it fails if the library needs a Qt library of its own or names the host Qt
+store path. The ZIP hides the library's store paths from Nix, so `nix-support/runtime-dependencies`
+lists the store paths that hold the library's runtime dependencies (the RUNPATH
+directory and, for a symlink, its target), or on Windows the store providers of
+those DLLs. They live as long as the build output: Silent imports an encrypted
+copy of the bundle and holds no garbage-collector root, so keep `result-linux` (or
+another root) while the imported plugin is in use. Without it, a garbage collection
+deletes those libraries and the plugin no longer loads. `nix/bundle-hook-test.sh`
+runs the packaging hook under a mock fixup phase on a real ELF fixture; it needs a
+C++ compiler, `patchelf`, `strip` and Python 3.
 
 The repository owns its toolchains in `nix/`: pinned Qt 6.6.3, Rust, MinGW and
 LLVM 18 with the Xcode 12.2 SDK (macOS 11 deployment target). Cargo dependencies
@@ -178,13 +236,14 @@ are vendored from `Cargo.lock`. No Silent, bwk, spdk or qontrol build is involve
 Only nixpkgs, rust-overlay, qt_static, qtbase and qtsvg are flake inputs.
 Just and Nix are required; Nix supplies the remaining build tools.
 
-The exact eleven-header SDK targets Silent commit
-`c5375cd47a1410d57fd433b3e511e4f36bd9f50b`, with immutable provenance in
-[`sdk/README.md`](sdk/README.md). It uses IPlugin/4.0 and IFeed/3.0. Older
-IPlugin/3.0 hosts, including `fdb225a`, cannot load this plugin and must upgrade.
-The SDK is not downgraded to support them. This change does not establish that
-the reported crash is resolved. Match the host's Qt and compiler ABI
-as well; the interface version string alone is not sufficient.
+The sixteen-file SDK targets Silent commit
+`53a5b96d47fa4933fcf1b2977680939220a1db31`, with immutable provenance in
+[`sdk/README.md`](sdk/README.md). It uses IPlugin/8.0 and IFeed/3.0. Older hosts,
+including IPlugin/3.0 `fdb225a`, cannot load this plugin and must upgrade. Silent
+refuses an IPlugin/8.0 mismatch before loading the library. The SDK is not
+downgraded to support older hosts. The bundle declares Qt and architecture
+requirements, but nothing can check the compiler ABI: match the host's toolchain
+as well.
 
 Windows generates a `silent.exe` import archive from target-compiled SDK moc
 discovery objects and matching static Qt exports. No wallet executable is built
@@ -195,9 +254,9 @@ Bare `nix build .#linux` works with flakes enabled. New source files must be
 tracked by Git for Git-flake evaluation. For evaluation without building:
 `nix eval .#packages.x86_64-linux.linux.drvPath --raw --offline --option allow-import-from-derivation false --max-jobs 0`.
 
-The standalone build changes have not been compiled or runtime-tested on any
-platform. Earlier Linux results below predate this SDK/build change. In particular,
-Windows import resolution and macOS loading remain unverified.
+Linux x86_64 was built and packaged locally against system Qt; no Nix build has
+been run. Windows import resolution, PE/Mach-O packaging and macOS loading remain
+unverified.
 
 Checked without building: SDK hashes, Python/Nix syntax, recipe dry runs, and all
 four Nix derivations evaluated offline with IFD disabled and max-jobs zero. The
@@ -218,10 +277,10 @@ cmake -S . -B build
 cmake --build build --parallel 1
 ```
 
-The install bundle is `build/fiat/`: `libfiat.so` and `fiat.json` on Linux.
-It can be imported with Silent's existing plugin importer. No live-wallet
-installation is performed by these build commands. Multi-configuration generators
-put the bundle under `build/fiat/<configuration>/`.
+The bundle is `build/fiat.silent`, or `build/<configuration>/fiat.silent` with
+multi-configuration generators. Import it through Silent's plugin import.
+`cmake --install` installs only the bundle. No live-wallet installation is
+performed by these build commands.
 
 `RUST_PROFILE` accepts `dev` (default) or `release`. Windows requires matching
 static Qt Core/Gui/Widgets/Svg, MinGW, Python 3 and dlltool. Cross builds require `RUST_TARGET`
@@ -240,6 +299,8 @@ Windows and macOS builds are not verified by a Linux build.
 explicitly opts into real host integration tests in `build-host-tests/`.
 Manual CMake invocation needs `-DFIAT_TESTS=ON` and
 `-DSILENT_TEST_SOURCE_DIR=/path/to/silent`. The host headers must match the SDK.
+That checkout must also hold its built `lib/include/silent.h`, `lib/libsilent.a`
+and `lib/qontrol` (Silent's `./build.sh`), from the same commit.
 
 Rust fixtures independently encode every supported source/currency response shape.
 They cover close-price selection, timestamp units, finality, currency identity,
@@ -258,7 +319,9 @@ new generation, and rejection of old in-flight successes/failures before and
 after new-generation recovery.
 
 The optional Linux wrapper test links the real Silent `PriceFeedCoordinator` and
-`PluginLibrary`. A minimal Host supports registration/removal and price caching;
+`PluginLibrary`. They call Silent's Rust library, so they are built into a shared
+fixture that exports only those host classes. The two CXX runtimes cannot clash.
+Each loaded library passes Silent's native admission before it is loaded. A minimal Host supports registration/removal and price caching;
 unexpected non-price host calls fail. Local fake APIs exercise immediate fetch
 without selection, upper median, CAD quorum failure, expiry, independent currency
 outage/recovery, and active cancellation/unload/reload. The production library is

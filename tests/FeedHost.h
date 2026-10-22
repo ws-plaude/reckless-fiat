@@ -4,25 +4,26 @@
 #include <host/PriceFeedCoordinator.h>
 #include <interfaces/host.h>
 #include <interfaces/instance.h>
+#include <utility>
 
 class FeedHost final : public Host {
 public:
-    explicit FeedHost(QString endpoint) : m_endpoint(endpoint) {
-        if (s_active != nullptr) {
+    explicit FeedHost(QString endpoint) : m_endpoint(std::move(endpoint)) {
+        if (m_active != nullptr) {
             qFatal("one fixture host at a time");
         }
-        s_active = this;
+        m_active = this;
     }
 
     ~FeedHost() override {
         if (m_instance != nullptr) {
             qFatal("instance must stop before host destruction");
         }
-        s_active = nullptr;
+        m_active = nullptr;
     }
 
     static auto current() -> FeedHost * {
-        return s_active;
+        return m_active;
     }
 
     [[nodiscard]] auto endpoint() const -> QString {
@@ -92,11 +93,11 @@ public:
         return m_prices.selectedFees();
     }
 
-    void selectFees(const FeePreferences &) override {
+    void selectFees(const FeePreferences & /*preferences*/) override {
         unsupported();
     }
 
-    void retireInstance(IInstance *) override {
+    void retireInstance(IInstance * /*self*/) override {
         unsupported();
     }
 
@@ -104,31 +105,27 @@ public:
         unsupported();
     }
 
-    void setKeys(IKeys *, IModule *) override {
+    void setKeys(IKeys * /*keys*/, IModule * /*owner*/) override {
         unsupported();
     }
 
-    [[nodiscard]] auto keys(IModule *) -> IKeys * override {
+    [[nodiscard]] auto keys(IModule * /*caller*/) -> IKeys * override {
         unsupported();
     }
 
-    [[nodiscard]] auto transactions(IModule *) -> ITransactions * override {
+    [[nodiscard]] auto transactions(IModule * /*caller*/) -> ITransactions * override {
         unsupported();
     }
 
-    auto requestAccess(IModule *, plugin::Access) -> plugin::Access override {
+    auto requestAccess(IModule * /*caller*/, plugin::Access /*wanted*/) -> plugin::Access override {
         unsupported();
     }
 
-    auto loadState(IModule *) -> std::optional<QByteArray> override {
+    auto storage(IModule * /*caller*/) -> IStorage * override {
         unsupported();
     }
 
-    auto saveState(IModule *, const QByteArray &) -> bool override {
-        unsupported();
-    }
-
-    void requestSignerPolling(IModule *, bool) override {
+    void requestSignerPolling(IModule * /*requester*/, bool /*enabled*/) override {
         unsupported();
     }
 
@@ -136,23 +133,29 @@ public:
         unsupported();
     }
 
-    auto openTab(QWidget *, IInstance *) -> TabId override {
+    auto openTab(QWidget * /*content*/, IInstance * /*owner*/, PagePlacement /*placement*/)
+        -> TabId override {
         unsupported();
     }
 
-    void setTabTitle(TabId, const QString &) override {
+    void showInstanceTab(const QString & /*instance_id*/) override {
         unsupported();
     }
 
-    void closeTab(TabId, bool) override {
+    void setTabTitle(TabId /*tab*/, const QString & /*title*/) override {
         unsupported();
     }
 
-    auto addSettingSection(QWidget *, IInstance *, const QString &) -> SectionId override {
+    void closeTab(TabId /*tab*/, bool /*delete_content*/) override {
         unsupported();
     }
 
-    void delSettingSection(SectionId) override {
+    auto addSettingSection(QWidget * /*content*/, IInstance * /*owner*/, const QString & /*title*/)
+        -> SectionId override {
+        unsupported();
+    }
+
+    void delSettingSection(SectionId /*section*/) override {
         unsupported();
     }
 
@@ -160,11 +163,11 @@ public:
         unsupported();
     }
 
-    auto openWizard(QWidget *, IInstance *) -> WizardId override {
+    auto openWizard(QWidget * /*content*/, IInstance * /*owner*/) -> WizardId override {
         unsupported();
     }
 
-    void closeWizard(WizardId) override {
+    void closeWizard(WizardId /*wizard*/) override {
         unsupported();
     }
 
@@ -178,7 +181,7 @@ protected:
     }
 
 private:
-    inline static FeedHost *s_active = nullptr;
+    inline static FeedHost *m_active = nullptr;
     QString m_endpoint;
     QString m_id;
     IInstance *m_instance = nullptr;

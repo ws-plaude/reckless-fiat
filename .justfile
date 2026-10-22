@@ -27,7 +27,7 @@ build-apple-x86:
 # Build every platform sequentially
 build-all: build build-win build-apple
 
-# Build locally; extra arguments go to CMake (e.g. -DRUST_PROFILE=release)
+# Build build/fiat.silent locally; extra arguments go to CMake (e.g. -DRUST_PROFILE=release)
 build-local *cmake_args:
     cmake -S . -B build -DFIAT_TESTS=OFF "$@"
     cmake --build build --parallel 1

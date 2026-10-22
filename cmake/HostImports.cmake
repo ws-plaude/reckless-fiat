@@ -10,12 +10,15 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 find_program(HOST_DLLTOOL NAMES ${CMAKE_C_COMPILER_TARGET}-dlltool x86_64-w64-mingw32-dlltool REQUIRED)
 
 # These objects describe exports only. They are never linked into the plugin.
-add_library(silent_sdk_symbols OBJECT
-    "${CMAKE_CURRENT_LIST_DIR}/HostSymbol.cpp"
-    "${SILENT_SDK}/src/interfaces/feed.h"
-    "${SILENT_SDK}/src/interfaces/module.h"
-    "${SILENT_SDK}/src/interfaces/host.h")
-target_include_directories(silent_sdk_symbols PRIVATE "${SILENT_SDK}/src" "${SILENT_SDK}/lib/include")
+# Every public QObject interface and the host's public palette implementation,
+# so any SDK signal, meta-object or palette function resolves.
+set(silent_sdk_objects)
+foreach(header account feed host keys module signer storage theme transactions)
+    list(APPEND silent_sdk_objects "${SILENT_SDK}/src/interfaces/${header}.h")
+endforeach()
+add_library(silent_sdk_symbols OBJECT "${CMAKE_CURRENT_LIST_DIR}/HostSymbol.cpp"
+    "${SILENT_SDK}/src/theme/Palette.cpp" ${silent_sdk_objects})
+target_include_directories(silent_sdk_symbols PRIVATE "${SILENT_SDK}/src")
 target_link_libraries(silent_sdk_symbols PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
 set(SILENT_HOST_IMPORT_LIB "${CMAKE_BINARY_DIR}/libsilent_host_imports.a")
 set(host_qt_archives)

@@ -4,9 +4,8 @@
 #include <QMetaType>
 #include <QString>
 #include <QtGlobal>
-#include <cstdint>
+#include <interfaces/enums.h>
 #include <optional>
-#include <silent.h>
 
 using ReqId = quint64;
 
@@ -76,8 +75,6 @@ struct SigningResult {
     QString sessionId;
 };
 
-enum class RetirementStatus { Pending, Retired, Failed };
-
 struct Balance {
     quint64 confirmed{};
     quint64 unconfirmed{};
@@ -112,18 +109,12 @@ struct Caller {
     QString pluginHash;
 };
 
-// What a plugin may use: IAccount (every account), IKeys, and its own saved state
-// (Host::loadState / saveState). An internal module may use all three.
+// What a plugin may use: IAccount (every account), IKeys, and its own storage
+// (Host::storage). An internal module may use all three.
 struct Access {
     bool account{};
     bool keys{};
     bool state{};
-};
-
-// Why a sign request failed, beyond its message.
-enum class SignError : std::uint8_t {
-    Other,
-    MusigSession, // the device has no matching MuSig2 session: restart from round 1
 };
 
 } // namespace plugin
@@ -135,4 +126,4 @@ Q_DECLARE_METATYPE(std::optional<ReqId>)
 Q_DECLARE_METATYPE(plugin::SignError)
 Q_DECLARE_METATYPE(plugin::SigningResult)
 Q_DECLARE_METATYPE(plugin::RetirementStatus)
-Q_DECLARE_METATYPE(SpendError)
+Q_DECLARE_METATYPE(plugin::SpendError)

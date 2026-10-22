@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 
 
-SILENT_COMMIT = "c5375cd47a1410d57fd433b3e511e4f36bd9f50b"
+SILENT_COMMIT = "53a5b96d47fa4933fcf1b2977680939220a1db31"
 QONTROL_HASH = "sha256-lJ1+DKEYTXCmJHDd/+5sZTmpaksXWeOZHbvlbgvOSXg="
 QONTROL_HEADER = "lib/qontrol/src/common.h"
 
@@ -41,15 +41,15 @@ def main():
         if hashlib.sha256(source).hexdigest() != expected_hash:
             raise SystemExit(f"Checksum differs from immutable source: {path}")
         if (sdk / "include" / path).read_bytes() != source:
-            raise SystemExit(f"Vendored header differs from immutable source: {path}")
+            raise SystemExit(f"Vendored file differs from immutable source: {path}")
 
     actual_paths = {
         str(path.relative_to(sdk / "include"))
         for path in (sdk / "include").rglob("*") if path.is_file()
     }
-    if len(paths) != 11 or paths != actual_paths:
-        raise SystemExit("SDK must contain exactly the eleven checksummed headers")
-    print(f"All eleven SDK headers match Silent {SILENT_COMMIT} and locked qontrol")
+    if len(paths) != 16 or paths != actual_paths:
+        raise SystemExit("SDK must contain exactly the sixteen checksummed files")
+    print(f"All sixteen SDK files match Silent {SILENT_COMMIT} and locked qontrol")
 
 
 if __name__ == "__main__":

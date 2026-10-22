@@ -3,12 +3,13 @@ let
   tools = import ./toolchains.nix { inherit inputs; };
   inherit (tools) pkgs mingw;
   vendor = pkgs.rustPlatform.importCargoLock { lockFile = src + /Cargo.lock; };
+  bundle = import ./bundle.nix { inherit tools src; };
   build = platform: target:
     let
       windows = platform == "windows";
       apple = target ? arch;
       stdenv = if windows then mingw.stdenv else pkgs.stdenv;
-    in stdenv.mkDerivation {
+    in stdenv.mkDerivation ({
       inherit src pname;
       version = "0.1.0";
       nativeBuildInputs = [ pkgs.cmake pkgs.ninja pkgs.pkg-config pkgs.python3 tools.rust ];
@@ -45,6 +46,10 @@ let
         "-DOPENSSL_CRYPTO_LIBRARY=${pkgs.openssl.out}/lib/libcrypto.so"
       ] ++ pkgs.lib.optionals apple (tools.macSetup target.arch).flags;
       passthru.rustTarget = target.triple;
-    };
+    } // bundle {
+      inherit platform target;
+      plugin = "fiat";
+      metadata = "cpp/fiat.json";
+    });
   packages = builtins.mapAttrs build tools.targets;
 in packages // { default = packages.linux; }
