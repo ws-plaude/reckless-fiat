@@ -17,7 +17,8 @@ class FiatInstance final : public IFeed, public IInstance {
     Q_INTERFACES(IInstance IFeed)
 
 public:
-    explicit FiatInstance(QString proxy = {}, QString username = {}, QString password = {});
+    explicit FiatInstance(const QString &proxy = {}, const QString &username = {},
+                          const QString &password = {});
     ~FiatInstance() override;
     [[nodiscard]] auto id() const -> QString override;
     void stop() override;
@@ -29,6 +30,11 @@ public:
     auto raw(const QByteArray &request) -> ReqId override;
     auto currencies() -> ReqId override;
     auto requestRates(const QStringList &currencies) -> ReqId override;
+
+signals:
+    void stopped();
+
+public:
 #ifdef FIAT_TEST_TRANSPORT
     explicit FiatInstance(rust::Box<fiat::Backend> backend);
 #endif
@@ -39,6 +45,7 @@ public:
 
 public slots:
     void onPoll();
+    void onWorkerFinished();
 
 protected:
     void start();
@@ -51,6 +58,7 @@ private:
     QTimer m_poll_timer;
     ReqId m_next_request = 0;
     quint64 m_revision = 0;
+    bool m_stopping = false;
 };
 
 class FiatModule final : public IModule {
@@ -62,13 +70,17 @@ public:
     auto list() -> ReqId override;
     auto autoStart() -> ReqId override;
     void startInstance(const QString &id) override;
+    void shutdown(ReqId req_id) override;
 
 public slots:
     void onInstanceRemoved(const QString &id);
+    void onInstanceStopped();
 
 private:
     std::unique_ptr<FiatInstance> m_instance;
     ReqId m_next_request = 0;
+    ReqId m_shutdown_request = 0;
+    bool m_stopping = false;
 };
 
 class FiatPlugin final : public QObject, public IPlugin {

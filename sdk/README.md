@@ -1,6 +1,6 @@
 # Silent plugin SDK snapshot
 
-The public plugin SDK of Silent commit `53a5b96d47fa4933fcf1b2977680939220a1db31`.
+The public plugin SDK of Silent commit `470b86b33e620053ec40a9de3eeb9579d6269e68`.
 The fifteen Silent files are that commit's Git blobs, byte for byte: every public
 header under `src/interfaces/`, `src/theme/Palette.h` and the host's implementation
 of its declarations, `src/theme/Palette.cpp`. Unrelated host changes and working-tree
@@ -21,14 +21,17 @@ each Silent file with `git show <commit>:<path>` and common.h with the locked
 qontrol source's `src/common.h`.
 
 The SHA-256 of `SHA256SUMS` itself identifies the complete ordered file set:
-`7590c93d77bb74ef0b0f8475191845d11a79cf0dd91897719e6466e71c573122`.
+`ca2dfebfb7608022e00749b22204f906f0189b600f6650774d52815b97554344`.
 
 `python3 -I scripts/verify-sdk.py /path/to/silent /path/to/qontrol-source`
 checks all sixteen files against the committed Silent blobs and the qontrol
 source NAR hash. It rejects changed checksums, missing or extra files and
 sources from another revision. It does not compile or run the plugin.
 
-The snapshot targets IPlugin/8.0, IModule/2.0 and IFeed/3.0. Both
+`--worktree` compares a Silent working tree instead, for reviewing an uncommitted
+host change only; it does not verify the pinned commit.
+
+The snapshot targets IPlugin/9.0, IModule/3.0 and IFeed/3.0. Both
 Q_PLUGIN_METADATA and Q_INTERFACES use the SDK's IPlugin declaration; no separate
 IID override is used. Older hosts, including IPlugin/3.0 Silent
 `fdb225a5e28a04d21321cc9ad800ec0316a1a071`, cannot load this plugin and must

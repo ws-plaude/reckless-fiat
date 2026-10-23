@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 
 
-SILENT_COMMIT = "53a5b96d47fa4933fcf1b2977680939220a1db31"
+SILENT_COMMIT = "470b86b33e620053ec40a9de3eeb9579d6269e68"
 QONTROL_HASH = "sha256-lJ1+DKEYTXCmJHDd/+5sZTmpaksXWeOZHbvlbgvOSXg="
 QONTROL_HEADER = "lib/qontrol/src/common.h"
 
@@ -16,6 +16,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("silent_repo", type=Path)
     parser.add_argument("qontrol_source", type=Path)
+    parser.add_argument("--worktree", action="store_true", help="review only: compare the Silent working tree, not the pinned commit")
     args = parser.parse_args()
     sdk = Path(__file__).resolve().parent.parent / "sdk"
     qontrol_hash = subprocess.check_output(
@@ -34,7 +35,7 @@ def main():
         if path == QONTROL_HEADER:
             source = (args.qontrol_source / "src/common.h").read_bytes()
         else:
-            source = subprocess.check_output(
+            source = (args.silent_repo / path).read_bytes() if args.worktree else subprocess.check_output(
                 ["git", "-C", str(args.silent_repo.resolve()), "show",
                  f"{SILENT_COMMIT}:{path}"]
             )
@@ -49,7 +50,7 @@ def main():
     }
     if len(paths) != 16 or paths != actual_paths:
         raise SystemExit("SDK must contain exactly the sixteen checksummed files")
-    print(f"All sixteen SDK files match Silent {SILENT_COMMIT} and locked qontrol")
+    print(f"All sixteen SDK files match Silent {'working tree' if args.worktree else SILENT_COMMIT} and locked qontrol")
 
 
 if __name__ == "__main__":

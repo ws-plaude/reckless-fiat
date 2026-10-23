@@ -226,7 +226,12 @@ auto exerciseFeed() -> bool {
                "EUR recovers independently")) {
         return false;
     }
+    QSignalSpy stopped(&feed, &FiatInstance::stopped);
     feed.stop();
+    if (!check(waitFor([&stopped]() { return stopped.count() == 1; }),
+               "native worker shutdown completes")) {
+        return false;
+    }
     if (!check(!coordinator.selected().rate.has_value(), "stop withdraws cached rates")) {
         return false;
     }
@@ -286,9 +291,23 @@ auto exerciseLoader(const QString &path, bool active) -> bool {
             QElapsedTimer elapsed;
             elapsed.start();
             host.stop();
-            valid = check(elapsed.elapsed() < 1000 && feed.isNull(),
-                          "cancel and join active worker before unload") &&
+            valid = check(elapsed.elapsed() < 1000 && !feed.isNull(),
+                          "registration removal does not claim native shutdown completion") &&
                     valid;
+            QSignalSpy shutdown(module, &IModule::shutdownFinished);
+            module->shutdown(1);
+            valid =
+                check(waitFor([&shutdown]() { return shutdown.count() == 1; }) &&
+                          shutdown.first().at(0).toULongLong() == 1 &&
+                          shutdown.first().at(1).toString().isEmpty() && feed.isNull() &&
+                          elapsed.elapsed() < 1000,
+                      "module completion proves already-closing worker teardown before unload") &&
+                valid;
+        } else {
+            QSignalSpy shutdown(module, &IModule::shutdownFinished);
+            module->shutdown(1);
+            valid = check(shutdown.count() == 1 && shutdown.first().at(1).toString().isEmpty(),
+                          "idle module confirms safe shutdown");
         }
         bool unloaded = check(library.unload(), "actual library unload");
         bool closed =

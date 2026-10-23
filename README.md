@@ -1,6 +1,6 @@
 # Silent fiat prices
 
-Independent Rust price aggregation with a thin Qt/CXX `IPlugin/8.0` / `IFeed/3.0`
+Independent Rust price aggregation with a thin Qt/CXX `IPlugin/9.0` / `IFeed/3.0`
 runtime plugin, distributed as one bundle file. No server, database, backfill, settings, UI or persistence.
 All six currencies are advertised: USD, EUR, GBP, CAD, JPY and KRW.
 
@@ -237,13 +237,18 @@ Only nixpkgs, rust-overlay, qt_static, qtbase and qtsvg are flake inputs.
 Just and Nix are required; Nix supplies the remaining build tools.
 
 The sixteen-file SDK targets Silent commit
-`53a5b96d47fa4933fcf1b2977680939220a1db31`, with immutable provenance in
-[`sdk/README.md`](sdk/README.md). It uses IPlugin/8.0 and IFeed/3.0. Older hosts,
+`470b86b33e620053ec40a9de3eeb9579d6269e68`, with immutable provenance in
+[`sdk/README.md`](sdk/README.md). It uses IPlugin/9.0, IModule/3.0 and IFeed/3.0. Older hosts,
 including IPlugin/3.0 `fdb225a`, cannot load this plugin and must upgrade. Silent
-refuses an IPlugin/8.0 mismatch before loading the library. The SDK is not
+refuses an IPlugin/9.0 mismatch before loading the library. The SDK is not
 downgraded to support older hosts. The bundle declares Qt and architecture
 requirements, but nothing can check the compiler ABI: match the host's toolchain
 as well.
+
+`stop()` requests cancellation without joining on the request path. The module
+retains already-closing instances and acknowledges `shutdown(req_id)` only after
+worker completion, join and backend destruction. The host must await that public
+completion before unloading. Cancellation of an HTTP request is not completion.
 
 Windows generates a `silent.exe` import archive from target-compiled SDK moc
 discovery objects and matching static Qt exports. No wallet executable is built

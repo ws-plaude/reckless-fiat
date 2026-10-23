@@ -28,7 +28,7 @@ auto currencyList() -> QStringList {
 }
 } // namespace
 
-FiatInstance::FiatInstance(QString proxy, QString username, QString password)
+FiatInstance::FiatInstance(const QString &proxy, const QString &username, const QString &password)
     : m_backend(
           fiat::backend(proxy.toStdString(), username.toStdString(), password.toStdString())) {
     start();
@@ -42,6 +42,10 @@ FiatInstance::FiatInstance(rust::Box<fiat::Backend> backend) : m_backend(std::mo
 
 FiatInstance::~FiatInstance() {
     stop();
+    if (m_worker != nullptr) {
+        m_worker->wait();
+        delete m_worker;
+    }
 }
 
 void FiatInstance::start() {
@@ -50,6 +54,7 @@ void FiatInstance::start() {
     }
     connect(&m_poll_timer, &QTimer::timeout, this, &FiatInstance::onPoll, qontrol::UNIQUE);
     m_worker = QThread::create([this]() { m_backend.value()->run(); });
+    connect(m_worker, &QThread::finished, this, &FiatInstance::onWorkerFinished, qontrol::UNIQUE);
     m_worker->start();
     m_poll_timer.start(SNAPSHOT_INTERVAL_MS);
 }
@@ -59,22 +64,32 @@ auto FiatInstance::id() const -> QString {
 }
 
 void FiatInstance::stop() {
-    if (!m_backend.has_value()) {
+    if (m_stopping) {
         return;
     }
+    m_stopping = true;
     m_poll_timer.stop();
-    m_backend.value()->cancel();
-    if (m_worker != nullptr) {
-        // No Rust task or plugin code may survive library unload.
-        m_worker->wait();
-        delete m_worker;
-        m_worker = nullptr;
+    if (m_backend.has_value()) {
+        m_backend.value()->cancel();
     }
-    m_backend.reset();
     for (const auto &currency : currencyList()) {
         emit conversionRate(0, currency, 0);
     }
     emit IFeed::currencies(0, {});
+    if (m_worker == nullptr) {
+        emit stopped();
+    }
+}
+
+void FiatInstance::onWorkerFinished() {
+    // finished has arrived; join also accounts for native thread-local destructors.
+    m_worker->wait();
+    delete m_worker;
+    m_worker = nullptr;
+    m_backend.reset();
+    if (m_stopping) {
+        emit stopped();
+    }
 }
 
 auto FiatInstance::account() -> IAccount * {
@@ -112,7 +127,8 @@ auto FiatInstance::raw([[maybe_unused]] const QByteArray &request) -> ReqId {
 
 auto FiatInstance::currencies() -> ReqId {
     auto reqId = nextRequest();
-    emit IFeed::currencies(reqId, m_worker != nullptr ? currencyList() : QStringList{});
+    emit IFeed::currencies(reqId,
+                           !m_stopping && m_worker != nullptr ? currencyList() : QStringList{});
     if (m_backend.has_value() && !m_backend.value()->is_ok()) {
         emit error(reqId, QString::fromStdString(std::string(m_backend.value()->get_error())));
     }
@@ -120,7 +136,7 @@ auto FiatInstance::currencies() -> ReqId {
 }
 
 auto FiatInstance::snapshot() -> fiat::Snapshot {
-    if (!m_backend.has_value()) {
+    if (m_stopping || !m_backend.has_value()) {
         return {};
     }
     return m_backend.value()->snapshot();
@@ -155,7 +171,7 @@ void FiatInstance::testRequestPoll() {
 #endif
 
 void FiatInstance::onPoll() {
-    if (!m_backend.has_value()) {
+    if (m_stopping || !m_backend.has_value()) {
         return;
     }
     auto value = snapshot();
@@ -198,6 +214,9 @@ auto FiatModule::autoStart() -> ReqId {
 }
 
 void FiatModule::startInstance(const QString &id) {
+    if (m_stopping) {
+        return;
+    }
     if (id != instanceId()) {
         emit error(std::nullopt, QStringLiteral("unknown fiat instance"));
         return;
@@ -216,12 +235,33 @@ void FiatModule::startInstance(const QString &id) {
 #else
     m_instance = std::make_unique<FiatInstance>();
 #endif
+    connect(m_instance.get(), &FiatInstance::stopped, this, &FiatModule::onInstanceStopped,
+            static_cast<Qt::ConnectionType>(qontrol::UNIQUE | Qt::QueuedConnection));
     host->registerInstance(id, m_instance.get(), this);
 }
 
 void FiatModule::onInstanceRemoved(const QString &id) {
     if (id == instanceId()) {
-        m_instance.reset();
+        if (m_instance != nullptr) {
+            m_instance->stop();
+        }
+    }
+}
+
+void FiatModule::shutdown(ReqId req_id) {
+    m_stopping = true;
+    m_shutdown_request = req_id;
+    if (m_instance != nullptr) {
+        m_instance->stop();
+    } else {
+        emit shutdownFinished(req_id, QString());
+    }
+}
+
+void FiatModule::onInstanceStopped() {
+    m_instance.reset();
+    if (m_stopping) {
+        emit shutdownFinished(m_shutdown_request, QString());
     }
 }
 
