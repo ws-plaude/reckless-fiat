@@ -1,6 +1,6 @@
 # Silent plugin SDK snapshot
 
-The public plugin SDK of Silent commit `8041d1a63f3e5489c374629aa7c59ac5a5326a82`.
+The public plugin SDK of Silent commit `18a8ffcdd0dcfd8078f70faf4d3cb8ae6aff1f4d`.
 The fifteen Silent files are that commit's Git blobs, byte for byte: every public
 header under `src/interfaces/`, `src/theme/Palette.h` and the host's implementation
 of its declarations, `src/theme/Palette.cpp`. Unrelated host changes and working-tree
@@ -21,7 +21,7 @@ each Silent file with `git show <commit>:<path>` and common.h with the locked
 qontrol source's `src/common.h`.
 
 The SHA-256 of `SHA256SUMS` itself identifies the complete ordered file set:
-`ca2dfebfb7608022e00749b22204f906f0189b600f6650774d52815b97554344`.
+`745db58de7f9e5970f07992a6bd660d2e43bf5a9b85e07558d8bbe63e0e29c3d`.
 
 `python3 -I scripts/verify-sdk.py /path/to/silent /path/to/qontrol-source`
 checks all sixteen files against the committed Silent blobs and the qontrol
@@ -31,11 +31,20 @@ sources from another revision. It does not compile or run the plugin.
 `--worktree` compares a Silent working tree instead, for reviewing an uncommitted
 host change only; it does not verify the pinned commit.
 
-The snapshot targets IPlugin/9.0, IModule/3.0 and IFeed/3.0. Both
+The snapshot targets IPlugin/10.0, IModule/3.0 and unchanged IFeed/3.0. Both
 Q_PLUGIN_METADATA and Q_INTERFACES use the SDK's IPlugin declaration; no separate
 IID override is used. Older hosts, including IPlugin/3.0 Silent
 `fdb225a5e28a04d21321cc9ad800ec0316a1a071`, cannot load this plugin and must
 upgrade. Do not downgrade the SDK. Match Qt, architecture and compiler ABI too.
+
+The fifteen public SDK files and qontrol lock identity are byte-identical to
+`c76760cf32d0accede9873335a1f7a2e5d4d1b94`, used for the earlier ABI10 builds
+and source-based tests. No producer rebuild or broad-test repeat was needed
+because the SDK bytes are identical. The retained rebuilt ABI10 local bundle
+(Qt 6.8) was copied unchanged and passed import, enable and lifecycle retests
+with the stable final host's `build/host_smoke`, using a fresh isolated HOME and
+networking disabled. These are retained-binary results, not a rebuild from final
+host source; see the [receipts](../README.md#abi10-refresh-verification).
 
 The full interface closure, palette and qontrol connection constants are kept
 without reducing declarations. No wallet or qontrol implementation is built.

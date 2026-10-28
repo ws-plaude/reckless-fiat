@@ -1,6 +1,6 @@
 # Silent fiat prices
 
-Independent Rust price aggregation with a thin Qt/CXX `IPlugin/9.0` / `IFeed/3.0`
+Independent Rust price aggregation with a thin Qt/CXX `IPlugin/10.0` / `IFeed/3.0`
 runtime plugin, distributed as one bundle file. No server, database, backfill, settings, UI or persistence.
 All six currencies are advertised: USD, EUR, GBP, CAD, JPY and KRW.
 
@@ -136,9 +136,8 @@ deadline, including the subsequent SOCKS/TLS handshake. A single address keeps
 the full budget. Attempts remain sequential, without extra threads.
 
 The address-fallback follow-up copies seven regression test sources from feerate,
-using an injected clock/connect operation and a real IPv4 loopback fixture. They
-have not been compiled or executed. Formatting, locked offline metadata with
-default/all features, static diff checks and byte comparison with feerate passed.
+using an injected clock/connect operation and a real IPv4 loopback fixture. All
+seven passed in both feature configurations during the ABI10 refresh below.
 
 ## Build
 
@@ -237,10 +236,11 @@ Only nixpkgs, rust-overlay, qt_static, qtbase and qtsvg are flake inputs.
 Just and Nix are required; Nix supplies the remaining build tools.
 
 The sixteen-file SDK targets Silent commit
-`8041d1a63f3e5489c374629aa7c59ac5a5326a82`, with immutable provenance in
-[`sdk/README.md`](sdk/README.md). It uses IPlugin/9.0, IModule/3.0 and IFeed/3.0. Older hosts,
+`18a8ffcdd0dcfd8078f70faf4d3cb8ae6aff1f4d`, with immutable provenance in
+[`sdk/README.md`](sdk/README.md). It uses IPlugin/10.0, IModule/3.0 and unchanged
+IFeed/3.0. Older hosts,
 including IPlugin/3.0 `fdb225a`, cannot load this plugin and must upgrade. Silent
-refuses an IPlugin/9.0 mismatch before loading the library. The SDK is not
+refuses an IPlugin/10.0 mismatch before loading the library. The SDK is not
 downgraded to support older hosts. The bundle declares Qt and architecture
 requirements, but nothing can check the compiler ABI: match the host's toolchain
 as well.
@@ -371,18 +371,70 @@ active compilers. Other project compilation caused waits before several checks.
 Windows/macOS builds and sustained public-network operation remain unverified.
 No commits, publication or live-wallet installation were performed.
 
-The blocking migration has only static verification so far. It has not been
-compiled, tested, linted with Clippy, or exercised through the wrapper on any
-platform. The 22 prior Rust tests and their assertions are retained, with extra
-blocking network/cleanup tests added but not run. Earlier timing, test-count and
-unload results above do not verify this migration.
+### ABI10 refresh verification
 
-The currency-lane follow-up adds three unexecuted regression tests: the original
-eight early USD/EUR/GBP jobs remain stalled while complete CAD/JPY/KRW mock quorums
-publish, shared workers rotate currency queues, and full/closed queues reject
-submission without blocking. The source inventory now contains 38 test functions,
-including the seven address-fallback regressions. This is a static count, not a
-test result. Runtime scheduling, cancellation and unload remain unverified.
+Verified locally on Linux x86_64 with Rust 1.88.0, GCC 14.2.0 and Qt 6.8.2.
+These results supersede the earlier unexecuted blocking-transport, currency-lane
+and address-fallback checks. No pricing or transport code changed for this refresh.
+The builds and source-based tests used Silent
+`c76760cf32d0accede9873335a1f7a2e5d4d1b94`. The final provenance pin has identical
+public SDK bytes and qontrol lock identity, so no producer rebuild or broad-test
+repeat was needed. The retained rebuilt ABI10 local Qt 6.8 bundle identified below
+was copied unchanged and passed import, enable and lifecycle retests with the
+stable final `18a8ffc` build's `build/host_smoke`, using a fresh isolated HOME and
+networking disabled. The host executable's SHA-256 was
+`ebc07b5ef29f29fdec606d2552298295972d607b71d3beeb14cb66161698fbd9`.
+Receipts: `/home/pyth/scratch/producer-final-18a8ffc-280san/host-abi.log` and
+`fiat-import.log` in that directory. This is retained-binary verification, not a
+producer rebuild from final host source. Baseline Qt enum and ShellCheck
+limitations are not cleared by these import tests.
+
+```sh
+cmake -S . -B build-host-tests -DFIAT_TESTS=ON \
+  -DSILENT_TEST_SOURCE_DIR=/path/to/silent \
+  -DQONTROL_SOURCE_DIR=/path/to/locked-qontrol -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+CARGO_BUILD_JOBS=1 CMAKE_BUILD_PARALLEL_LEVEL=1 cmake --build build-host-tests --parallel 1
+ctest --test-dir build-host-tests --parallel 1 --output-on-failure
+```
+
+- All 9 configured CTests passed: seven Apple target-input checks, bundle
+  validation/refusals and the real host wrapper/loader fixture. No host build or
+  host import was performed; the fixture used existing host Rust artifacts.
+- `cargo test --locked -j 1 -- --test-threads=1` and its `--all-features`
+  counterpart each passed 38 tests, none ignored; both doc-test runs had zero tests.
+  Cargo used `CARGO_ENCODED_RUSTFLAGS=-Crelocation-model=pic` and separate
+  `CARGO_TARGET_DIR=build-host-tests/cargo` and `build-host-tests/cargo-test`.
+- `cargo clippy --locked -j 1 --all-targets -- -D warnings` passed with both
+  default and all features using those same target directories and flags.
+  `cargo fmt -- --check` and C++ `clang-format --dry-run -Werror` passed.
+- Strict `clang-tidy` initially rejected the existing Qt combination
+  `UniqueConnection | QueuedConnection` as `EnumCastOutOfRange`. With only
+  `clang-analyzer-optin.core.EnumCastOutOfRange` disabled for that legal Qt flag
+  combination, the plugin and wrapper passed `--warnings-as-errors='*'`.
+  No production code or suppression was added.
+- `nix/bundle-hook-test.sh` passed with patchelf supplied by `nix shell
+  nixpkgs#patchelf`. Its synthetic ELF note, exported IID and asserted manifest
+  now all encode IPlugin/10.0. PE/Mach-O hook cases use mocks, not cross-builds.
+- `scripts/verify-sdk.py` matched the complete sixteen-file closure against the
+  immutable Silent pin and locked qontrol NAR hash. `sha256sum -c` passed all
+  sixteen entries. IFeed/3.0 is byte-identical to the previous snapshot.
+
+The rebuilt bundle is `build-host-tests/fiat.silent`. It contains exactly
+`manifest.json` and `payload/libfiat.so`, whose bytes match the built library.
+Binary-derived compatibility is IPlugin/10.0, Linux x86_64, Qt 6.8, architecture
+requirements 1. `readelf -d` shows no Qt dependency; `nm -D --defined-only`
+shows only `qt_plugin_instance` and `qt_plugin_query_metadata_v2` exports.
+
+SHA-256:
+
+- Bundle: `82e42e5786ddbc8dbb068f34e39a7a838e5361956920bb66d371709c6a025e1a`
+- Payload: `341edf05314f4a3acc50a8880270f01695f6957198aaea02fab32ecb38a2b204`
+- SDK checksum manifest: `745db58de7f9e5970f07992a6bd660d2e43bf5a9b85e07558d8bbe63e0e29c3d`
+
+This is a local development build, not the older `result-linux/fiat.silent` Nix
+output. Windows/macOS builds, physical devices and live quotes were not tested.
+Host import was subsequently verified as described above. No commits, pushes,
+GitHub or design changes were made.
 
 ## Adapter references
 

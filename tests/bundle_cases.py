@@ -83,7 +83,10 @@ class BundleTest(unittest.TestCase):
         self.assertEqual(self.output.read_bytes(), first)
 
     def test_build_mismatches(self):
-        self.assert_refused(self.package(iid="dev.silent.IPlugin/7.0"), "library declares IID")
+        for old_iid in ("dev.silent.IPlugin/7.0", "dev.silent.IPlugin/8.0", "dev.silent.IPlugin/9.0"):
+            with self.subTest(iid=old_iid):
+                self.assert_refused(self.package(iid=old_iid),
+                                    f"library declares IID {IID}, the SDK declares {old_iid}")
         self.assert_refused(self.package(qt_version="5.15"), "library declares Qt")
         self.assert_refused(self.package(version="0.0.0"), "differs from project version")
         other_os = "windows" if TARGET_OS != "windows" else "linux"

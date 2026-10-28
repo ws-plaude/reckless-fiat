@@ -54,9 +54,9 @@ struct Note {
     unsigned char desc[32];
 };
 extern "C" __attribute__((used, section(".note.qt.metadata"), aligned(4))) const Note qt_metadata = {
-    12, 29, 0x74510001, "qt-project!",
-    {1, 6, 6, 0, 0xa1, 0x02, 0x76, 'd', 'e', 'v', '.', 's', 'i', 'l', 'e', 'n', 't', '.',
-     'I', 'P', 'l', 'u', 'g', 'i', 'n', '/', '8', '.', '0'}};
+    12, 30, 0x74510001, "qt-project!",
+    {1, 6, 6, 0, 0xa1, 0x02, 0x77, 'd', 'e', 'v', '.', 's', 'i', 'l', 'e', 'n', 't', '.',
+     'I', 'P', 'l', 'u', 'g', 'i', 'n', '/', '1', '0', '.', '0'}};
 extern "C" void fixture_fail() { throw std::runtime_error("fixture"); }
 extern "C" int fixture_pid() { return getpid(); }
 EOF
@@ -96,7 +96,7 @@ export out version=1.0.0
 export bundleName=fixture.silent bundleLibrary=libfixture.so bundleStage=lib
 export bundleTargetOs=linux bundleScript="$source_dir/scripts/bundle.py"
 export bundleMetadata="$work/fixture.json" bundleTranslations="$work/silent_en.lang"
-export bundleIid=dev.silent.IPlugin/9.0 bundleQtVersion=6.6
+export bundleIid=dev.silent.IPlugin/10.0 bundleQtVersion=6.6
 export bundleHostQt="$NIX_STORE/qqqqqqqq-qt6-static-combined-6.6.3"
 
 # The nixpkgs stdenv hook machinery (setup.sh runHook, _callImplicitHook, fixupPhase).
@@ -153,7 +153,7 @@ import json, sys, zipfile
 with zipfile.ZipFile(sys.argv[1]) as bundle:
     assert bundle.namelist() == ["manifest.json", "payload/libfixture.so", "i18n/silent_en.lang"], bundle.namelist()
     manifest = json.loads(bundle.read("manifest.json"))
-    assert manifest["entry"]["compatibility"]["iid"] == "dev.silent.IPlugin/9.0", manifest
+    assert manifest["entry"]["compatibility"]["iid"] == "dev.silent.IPlugin/10.0", manifest
     assert (manifest["entry"]["compatibility"]["qt_major"], manifest["entry"]["compatibility"]["qt_minor"]) == (6, 6)
     assert manifest["translations"] == ["i18n/silent_en.lang"], manifest
     open(sys.argv[2], "wb").write(bundle.read("payload/libfixture.so"))

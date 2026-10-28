@@ -3,12 +3,12 @@
 
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import subprocess
 
 
-SILENT_COMMIT = "8041d1a63f3e5489c374629aa7c59ac5a5326a82"
-QONTROL_HASH = "sha256-lJ1+DKEYTXCmJHDd/+5sZTmpaksXWeOZHbvlbgvOSXg="
+SILENT_COMMIT = "18a8ffcdd0dcfd8078f70faf4d3cb8ae6aff1f4d"
 QONTROL_HEADER = "lib/qontrol/src/common.h"
 
 
@@ -19,12 +19,22 @@ def main():
     parser.add_argument("--worktree", action="store_true", help="review only: compare the Silent working tree, not the pinned commit")
     args = parser.parse_args()
     sdk = Path(__file__).resolve().parent.parent / "sdk"
+    git = ["git", "-C", str(args.silent_repo.resolve())]
+    lock = json.loads(subprocess.check_output([*git, "show", f"{SILENT_COMMIT}:flake.lock"]))
+    locked_qontrol = lock["nodes"]["qontrol"]["locked"]
     qontrol_hash = subprocess.check_output(
         ["nix", "--extra-experimental-features", "nix-command", "hash", "path",
          str(args.qontrol_source.resolve())], text=True
     ).strip()
-    if qontrol_hash != QONTROL_HASH:
+    if qontrol_hash != locked_qontrol["narHash"]:
         raise SystemExit("qontrol source differs from the target Silent flake.lock")
+
+    interface_paths = subprocess.check_output(
+        [*git, "ls-tree", "-r", "--name-only", SILENT_COMMIT, "src/interfaces/"], text=True
+    ).splitlines()
+    expected_paths = {path for path in interface_paths if path.endswith(".h")} | {
+        "src/theme/Palette.h", "src/theme/Palette.cpp", QONTROL_HEADER,
+    }
 
     paths = set()
     for entry in (sdk / "SHA256SUMS").read_text().splitlines():
@@ -36,8 +46,7 @@ def main():
             source = (args.qontrol_source / "src/common.h").read_bytes()
         else:
             source = (args.silent_repo / path).read_bytes() if args.worktree else subprocess.check_output(
-                ["git", "-C", str(args.silent_repo.resolve()), "show",
-                 f"{SILENT_COMMIT}:{path}"]
+                [*git, "show", f"{SILENT_COMMIT}:{path}"]
             )
         if hashlib.sha256(source).hexdigest() != expected_hash:
             raise SystemExit(f"Checksum differs from immutable source: {path}")
@@ -48,9 +57,10 @@ def main():
         str(path.relative_to(sdk / "include"))
         for path in (sdk / "include").rglob("*") if path.is_file()
     }
-    if len(paths) != 16 or paths != actual_paths:
+    if len(paths) != 16 or paths != actual_paths or paths != expected_paths:
         raise SystemExit("SDK must contain exactly the sixteen checksummed files")
-    print(f"All sixteen SDK files match Silent {'working tree' if args.worktree else SILENT_COMMIT} and locked qontrol")
+    print(f"All sixteen SDK files match Silent {'working tree' if args.worktree else SILENT_COMMIT} "
+          f"and locked qontrol {locked_qontrol['rev']} ({qontrol_hash})")
 
 
 if __name__ == "__main__":
