@@ -237,7 +237,7 @@ Only nixpkgs, rust-overlay, qt_static, qtbase and qtsvg are flake inputs.
 Just and Nix are required; Nix supplies the remaining build tools.
 
 The sixteen-file SDK targets Silent commit
-`470b86b33e620053ec40a9de3eeb9579d6269e68`, with immutable provenance in
+`8041d1a63f3e5489c374629aa7c59ac5a5326a82`, with immutable provenance in
 [`sdk/README.md`](sdk/README.md). It uses IPlugin/9.0, IModule/3.0 and IFeed/3.0. Older hosts,
 including IPlugin/3.0 `fdb225a`, cannot load this plugin and must upgrade. Silent
 refuses an IPlugin/9.0 mismatch before loading the library. The SDK is not
