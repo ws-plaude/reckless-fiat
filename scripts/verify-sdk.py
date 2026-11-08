@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 
 
-SILENT_COMMIT = "18a8ffcdd0dcfd8078f70faf4d3cb8ae6aff1f4d"
+SILENT_COMMIT = "0f2e0799e95044b470b649fac208282cb643e76d"
 QONTROL_HEADER = "lib/qontrol/src/common.h"
 
 
@@ -20,7 +20,10 @@ def main():
     args = parser.parse_args()
     sdk = Path(__file__).resolve().parent.parent / "sdk"
     git = ["git", "-C", str(args.silent_repo.resolve())]
-    lock = json.loads(subprocess.check_output([*git, "show", f"{SILENT_COMMIT}:flake.lock"]))
+    lock_source = (args.silent_repo / "flake.lock").read_bytes() if args.worktree else subprocess.check_output(
+        [*git, "show", f"{SILENT_COMMIT}:flake.lock"]
+    )
+    lock = json.loads(lock_source)
     locked_qontrol = lock["nodes"]["qontrol"]["locked"]
     qontrol_hash = subprocess.check_output(
         ["nix", "--extra-experimental-features", "nix-command", "hash", "path",
@@ -29,9 +32,8 @@ def main():
     if qontrol_hash != locked_qontrol["narHash"]:
         raise SystemExit("qontrol source differs from the target Silent flake.lock")
 
-    interface_paths = subprocess.check_output(
-        [*git, "ls-tree", "-r", "--name-only", SILENT_COMMIT, "src/interfaces/"], text=True
-    ).splitlines()
+    tree = ["ls-files"] if args.worktree else ["ls-tree", "-r", "--name-only", SILENT_COMMIT]
+    interface_paths = subprocess.check_output([*git, *tree, "src/interfaces/"], text=True).splitlines()
     expected_paths = {path for path in interface_paths if path.endswith(".h")} | {
         "src/theme/Palette.h", "src/theme/Palette.cpp", QONTROL_HEADER,
     }
@@ -57,9 +59,9 @@ def main():
         str(path.relative_to(sdk / "include"))
         for path in (sdk / "include").rglob("*") if path.is_file()
     }
-    if len(paths) != 16 or paths != actual_paths or paths != expected_paths:
-        raise SystemExit("SDK must contain exactly the sixteen checksummed files")
-    print(f"All sixteen SDK files match Silent {'working tree' if args.worktree else SILENT_COMMIT} "
+    if paths != actual_paths or paths != expected_paths:
+        raise SystemExit("SDK must contain exactly the checksummed public SDK files of the Silent tree")
+    print(f"All {len(paths)} SDK files match Silent {'working tree' if args.worktree else SILENT_COMMIT} "
           f"and locked qontrol {locked_qontrol['rev']} ({qontrol_hash})")
 
 
