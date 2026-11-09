@@ -236,7 +236,7 @@ Only nixpkgs, rust-overlay, qt_static, qtbase and qtsvg are flake inputs.
 Just and Nix are required; Nix supplies the remaining build tools.
 
 The SDK targets Silent commit
-`5013455ed2e146dbcad54db5abb0ae2e6f9a34b5`, with immutable provenance in
+`288bdd9780d9d284e8aa1fe41feaf7f3f4da2257`, with immutable provenance in
 [`sdk/README.md`](sdk/README.md). It uses IPlugin/12.0, IModule/3.0 and unchanged
 IFeed/3.0. Older hosts,
 including IPlugin/3.0 `fdb225a`, cannot load this plugin and must upgrade. Silent
@@ -374,7 +374,7 @@ No commits, publication or live-wallet installation were performed.
 ### ABI12 refresh verification
 
 Verified locally on Linux x86_64 with Rust 1.88.0, GCC 14.2.0 and Qt 6.8.2, against
-the SDK of Silent `5013455ed2e146dbcad54db5abb0ae2e6f9a34b5` (IPlugin/12.0). No pricing or transport code
+the SDK of Silent `288bdd9780d9d284e8aa1fe41feaf7f3f4da2257` (IPlugin/12.0). No pricing or transport code
 changed for this refresh.
 
 ```sh
@@ -403,7 +403,7 @@ dev.silent.IPlugin/12.0, found dev.silent.IPlugin/10.0".
 SHA-256:
 
 - Bundle: `80f11d6ca938032e1d37d846f1daac8bf0600a133d6108b01dce9725f34cf54f`
-- SDK checksum manifest: `43e91761841ff1c4551345d8b7d2eaca1adf55b4c27e631c1d0f4dcb3ad86173`
+- SDK checksum manifest: `1debd9b1dbc4c14bab7d83be6dc60b805c8ba1cb48be979107d982a8d5771092`
 
 Receipts: `/home/pyth/scratch/silent-91/plugins/`. This is a local development build, not
 a Nix output. Windows/macOS builds, devices and live quotes were not tested.

@@ -8,7 +8,7 @@ from pathlib import Path
 import subprocess
 
 
-SILENT_COMMIT = "5013455ed2e146dbcad54db5abb0ae2e6f9a34b5"
+SILENT_COMMIT = "288bdd9780d9d284e8aa1fe41feaf7f3f4da2257"
 QONTROL_HEADER = "lib/qontrol/src/common.h"
 
 
