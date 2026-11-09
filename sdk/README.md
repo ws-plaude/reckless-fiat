@@ -1,6 +1,6 @@
 # Silent plugin SDK snapshot
 
-The public plugin SDK of Silent commit `0f2e0799e95044b470b649fac208282cb643e76d`.
+The public plugin SDK of Silent commit `5013455ed2e146dbcad54db5abb0ae2e6f9a34b5`.
 The Silent files are that commit's Git blobs, byte for byte: every public header
 under `src/interfaces/` (with `backend/`), `src/theme/Palette.h` and the host's
 implementation of its declarations, `src/theme/Palette.cpp`. Unrelated host changes
@@ -21,7 +21,7 @@ each Silent file with `git show <commit>:<path>` and common.h with the locked
 qontrol source's `src/common.h`.
 
 The SHA-256 of `SHA256SUMS` itself identifies the complete ordered file set:
-`383bfe8e9fd9a84a0b5f925ad62ddfe98fa28c59531a57f599a5fae6c2c5d18a`.
+`43e91761841ff1c4551345d8b7d2eaca1adf55b4c27e631c1d0f4dcb3ad86173`.
 
 `python3 -I scripts/verify-sdk.py /path/to/silent /path/to/qontrol-source`
 checks every file against the committed Silent blobs and the qontrol source NAR
@@ -32,15 +32,16 @@ does not compile or run the plugin.
 `--worktree` compares a Silent working tree instead, for reviewing an uncommitted
 host change only; it does not verify the pinned commit.
 
-The snapshot targets IPlugin/11.0, IModule/3.0 and unchanged IFeed/3.0. Both
+The snapshot targets IPlugin/12.0, IModule/3.0 and unchanged IFeed/3.0. Both
 Q_PLUGIN_METADATA and Q_INTERFACES use the SDK's IPlugin declaration; no separate
-IID override is used. Older hosts, including IPlugin/10.0 Silent
-`18a8ffcdd0dcfd8078f70faf4d3cb8ae6aff1f4d`, cannot load this plugin and must
+IID override is used. Older hosts, including IPlugin/11.0 Silent
+`0f2e0799e95044b470b649fac208282cb643e76d`, cannot load this plugin and must
 upgrade. Do not downgrade the SDK. Match Qt, architecture and compiler ABI too.
 
-ABI 11 adds the chain tip to `IAccount::coins` (IAccount/4.0), `IKeys::prepareNonces`
-(IKeys/4.0) and the `theme::Palette` fields of the `IThemeProvider` palette signal
-(IThemeProvider/2.0). The feed uses none of them; its `IFeed/3.0` is unchanged.
+ABI 12 changes the backup and restore signatures of `backend::IAccountBackend`
+(IAccountBackend/2.0): backups open with xpubs or a mnemonic instead of a password,
+and a new `backupLocked` signal names the xpubs that may open one. The feed uses
+none of it; its `IFeed/3.0` is unchanged.
 Silent's `src/interfaces/abi_hashes.txt` records the layout of each header under
 these IIDs.
 

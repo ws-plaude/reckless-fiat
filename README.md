@@ -1,6 +1,6 @@
 # Silent fiat prices
 
-Independent Rust price aggregation with a thin Qt/CXX `IPlugin/11.0` / `IFeed/3.0`
+Independent Rust price aggregation with a thin Qt/CXX `IPlugin/12.0` / `IFeed/3.0`
 runtime plugin, distributed as one bundle file. No server, database, backfill, settings, UI or persistence.
 All six currencies are advertised: USD, EUR, GBP, CAD, JPY and KRW.
 
@@ -137,7 +137,7 @@ the full budget. Attempts remain sequential, without extra threads.
 
 The address-fallback follow-up copies seven regression test sources from feerate,
 using an injected clock/connect operation and a real IPv4 loopback fixture. All
-seven passed in both feature configurations during the ABI11 refresh below.
+seven passed in both feature configurations during the ABI12 refresh below.
 
 ## Build
 
@@ -236,11 +236,11 @@ Only nixpkgs, rust-overlay, qt_static, qtbase and qtsvg are flake inputs.
 Just and Nix are required; Nix supplies the remaining build tools.
 
 The SDK targets Silent commit
-`0f2e0799e95044b470b649fac208282cb643e76d`, with immutable provenance in
-[`sdk/README.md`](sdk/README.md). It uses IPlugin/11.0, IModule/3.0 and unchanged
+`5013455ed2e146dbcad54db5abb0ae2e6f9a34b5`, with immutable provenance in
+[`sdk/README.md`](sdk/README.md). It uses IPlugin/12.0, IModule/3.0 and unchanged
 IFeed/3.0. Older hosts,
 including IPlugin/3.0 `fdb225a`, cannot load this plugin and must upgrade. Silent
-refuses an IPlugin/11.0 mismatch before loading the library. The SDK is not
+refuses an IPlugin/12.0 mismatch before loading the library. The SDK is not
 downgraded to support older hosts. The bundle declares Qt and architecture
 requirements, but nothing can check the compiler ABI: match the host's toolchain
 as well.
@@ -371,10 +371,10 @@ active compilers. Other project compilation caused waits before several checks.
 Windows/macOS builds and sustained public-network operation remain unverified.
 No commits, publication or live-wallet installation were performed.
 
-### ABI11 refresh verification
+### ABI12 refresh verification
 
 Verified locally on Linux x86_64 with Rust 1.88.0, GCC 14.2.0 and Qt 6.8.2, against
-the SDK of Silent `0f2e0799e95044b470b649fac208282cb643e76d` (IPlugin/11.0). No pricing or transport code
+the SDK of Silent `5013455ed2e146dbcad54db5abb0ae2e6f9a34b5` (IPlugin/12.0). No pricing or transport code
 changed for this refresh.
 
 ```sh
@@ -390,22 +390,22 @@ ctest --test-dir build-host-tests --parallel 1 --output-on-failure
 - `just test` passed 38 tests with default features and 38 with all features.
 - `just lint` (rustfmt and strict Clippy in both feature configurations) passed.
 - `nix/bundle-hook-test.sh` passed; its synthetic ELF note, exported IID and
-  asserted manifest encode IPlugin/11.0.
-- `scripts/verify-sdk.py --worktree` matched all 24 SDK files and the locked
-  qontrol NAR hash; `sha256sum -c` passed every entry. IFeed/3.0 is unchanged.
+  asserted manifest encode IPlugin/12.0.
+- `scripts/verify-sdk.py` matched all 24 SDK files against the pinned commit and,
+  with `--worktree`, the Silent working tree, and the locked qontrol NAR hash; `sha256sum -c` passed every entry. IFeed/3.0 is unchanged.
 
 `just build-local` wrote `build/fiat.silent`. Binary-derived compatibility is
-IPlugin/11.0, Linux x86_64, Qt 6.8, architecture requirements 1. It imported and
+IPlugin/12.0, Linux x86_64, Qt 6.8, architecture requirements 1. It imported and
 enabled through Silent's `host_smoke --plugin-bundle` with a fresh HOME; the earlier
 IPlugin/10.0 bundle was refused before loading with "expected
-dev.silent.IPlugin/11.0, found dev.silent.IPlugin/10.0".
+dev.silent.IPlugin/12.0, found dev.silent.IPlugin/10.0".
 
 SHA-256:
 
-- Bundle: `8bfd47020ca922adc4b9e9ccf3de0f02cc29dc8991a6a2e5732d2a04953c3c5c`
-- SDK checksum manifest: `383bfe8e9fd9a84a0b5f925ad62ddfe98fa28c59531a57f599a5fae6c2c5d18a`
+- Bundle: `80f11d6ca938032e1d37d846f1daac8bf0600a133d6108b01dce9725f34cf54f`
+- SDK checksum manifest: `43e91761841ff1c4551345d8b7d2eaca1adf55b4c27e631c1d0f4dcb3ad86173`
 
-Receipts: `/home/pyth/scratch/silent-70/`. This is a local development build, not
+Receipts: `/home/pyth/scratch/silent-91/plugins/`. This is a local development build, not
 a Nix output. Windows/macOS builds, devices and live quotes were not tested.
 
 ## Adapter references
