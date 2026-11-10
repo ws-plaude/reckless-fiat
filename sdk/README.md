@@ -1,6 +1,6 @@
 # Silent plugin SDK snapshot
 
-The public plugin SDK of Silent commit `288bdd9780d9d284e8aa1fe41feaf7f3f4da2257`.
+The public plugin SDK of Silent commit `1a2b3b6c52374bb0c3fd76202fb46f3a07ff831c`.
 The Silent files are that commit's Git blobs, byte for byte: every public header
 under `src/interfaces/` (with `backend/`), `src/theme/Palette.h` and the host's
 implementation of its declarations, `src/theme/Palette.cpp`. Unrelated host changes
@@ -21,7 +21,7 @@ each Silent file with `git show <commit>:<path>` and common.h with the locked
 qontrol source's `src/common.h`.
 
 The SHA-256 of `SHA256SUMS` itself identifies the complete ordered file set:
-`1debd9b1dbc4c14bab7d83be6dc60b805c8ba1cb48be979107d982a8d5771092`.
+`ba6e4cf2c9046623e502c6d087d934303e3bdc056e042811fb036f57be1054ae`.
 
 `python3 -I scripts/verify-sdk.py /path/to/silent /path/to/qontrol-source`
 checks every file against the committed Silent blobs and the qontrol source NAR
@@ -32,18 +32,14 @@ does not compile or run the plugin.
 `--worktree` compares a Silent working tree instead, for reviewing an uncommitted
 host change only; it does not verify the pinned commit.
 
-The snapshot targets IPlugin/12.0, IModule/3.0 and unchanged IFeed/3.0. Both
+The snapshot targets IPlugin/1.0, IModule/1.0 and IFeed/1.0. Both
 Q_PLUGIN_METADATA and Q_INTERFACES use the SDK's IPlugin declaration; no separate
-IID override is used. Older hosts, including IPlugin/11.0 Silent
-`0f2e0799e95044b470b649fac208282cb643e76d`, cannot load this plugin and must
+IID override is used. Older hosts, including IPlugin/12.0 Silent
+`288bdd9780d9d284e8aa1fe41feaf7f3f4da2257`, cannot load this plugin and must
 upgrade. Do not downgrade the SDK. Match Qt, architecture and compiler ABI too.
 
-ABI 12 changes the backup and restore signatures of `backend::IAccountBackend`
-(IAccountBackend/2.0): backups open with xpubs or a mnemonic instead of a password,
-and a new `backupLocked` signal names the xpubs that may open one. The feed uses
-none of it; its `IFeed/3.0` is unchanged.
-Silent's `src/interfaces/abi_hashes.txt` records the layout of each header under
-these IIDs.
+Silent reset every interface IID to 1.0 for prototype development and raises none
+until that stage ends; the headers are otherwise unchanged.
 
 The full interface closure, palette and qontrol connection constants are kept
 without reducing declarations. No wallet or qontrol implementation is built.
