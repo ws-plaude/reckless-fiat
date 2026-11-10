@@ -1,6 +1,6 @@
 # Silent plugin SDK snapshot
 
-The public plugin SDK of Silent commit `3ba446051461cdc1a997d118e30d9f64b731509b`.
+The public plugin SDK of Silent commit `1c65b2fafe434232d1907789e3eadda18e6a768e`.
 The Silent files are that commit's Git blobs, byte for byte: every public header
 under `src/interfaces/` (with `backend/`), `src/theme/Palette.h` and the host's
 implementation of its declarations, `src/theme/Palette.cpp`. Unrelated host changes
@@ -21,7 +21,7 @@ each Silent file with `git show <commit>:<path>` and common.h with the locked
 qontrol source's `src/common.h`.
 
 The SHA-256 of `SHA256SUMS` itself identifies the complete ordered file set:
-`74c99cd54f74a078caa5f4c544dab4a3d1bf05eb4388a1ded192c48f5c25481e`.
+`6faaf65a325c6b9b423bb93341cd95660b6ad5956340d34cf96012c1bb3a2bec`.
 
 `python3 -I scripts/verify-sdk.py /path/to/silent /path/to/qontrol-source`
 checks every file against the committed Silent blobs and the qontrol source NAR
@@ -42,7 +42,8 @@ Silent reset every interface IID to 1.0 for prototype development and raises non
 until that stage ends, so header changes keep their IIDs. Since then the backend
 headers changed under `/1.0`: `IAccountBackend::backupDescription()` and
 `BackupDescription`, `AccountWatch`, `OwnedOutput` and `UsedIndex` in `types.h`, the
-`watch` argument of `IServiceProvider::service()`, and `IBlockchain::ownedOutputs()`,
+`watch` argument of `IServiceProvider::service()` and the `WATCH_META` and
+`WATCH_DESCRIPTORS` meta constants in `provider.h`, and `IBlockchain::ownedOutputs()`,
 `usedIndexes()` and `reveal()`. A plugin implementing those interfaces must adopt them
 and rebuild against this snapshot; this plugin implements none of them.
 
