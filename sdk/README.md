@@ -1,6 +1,6 @@
 # Silent plugin SDK snapshot
 
-The public plugin SDK of Silent commit `1c65b2fafe434232d1907789e3eadda18e6a768e`.
+The public plugin SDK of Silent commit `53ba804185e2b600fd2e5d45073deb57639839c9`.
 The Silent files are that commit's Git blobs, byte for byte: every public header
 under `src/interfaces/` (with `backend/`), `src/theme/Palette.h` and the host's
 implementation of its declarations, `src/theme/Palette.cpp`. Unrelated host changes
@@ -21,7 +21,7 @@ each Silent file with `git show <commit>:<path>` and common.h with the locked
 qontrol source's `src/common.h`.
 
 The SHA-256 of `SHA256SUMS` itself identifies the complete ordered file set:
-`6faaf65a325c6b9b423bb93341cd95660b6ad5956340d34cf96012c1bb3a2bec`.
+`007312a0d95ffd44f027fec4aa71b00c0dc619f2f9b7443dc0eb0a0b68d633ed`.
 
 `python3 -I scripts/verify-sdk.py /path/to/silent /path/to/qontrol-source`
 checks every file against the committed Silent blobs and the qontrol source NAR
