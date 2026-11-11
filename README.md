@@ -236,7 +236,7 @@ Only nixpkgs, rust-overlay, qt_static, qtbase and qtsvg are flake inputs.
 Just and Nix are required; Nix supplies the remaining build tools.
 
 The SDK targets Silent commit
-`53ba804185e2b600fd2e5d45073deb57639839c9`, with immutable provenance in
+`5f6f767554a5879e9123458c8fb89dcfb1e1d6da`, with immutable provenance in
 [`sdk/README.md`](sdk/README.md). It uses IPlugin/1.0, IModule/1.0 and
 IFeed/1.0. Older hosts,
 including IPlugin/12.0 `288bdd9`, cannot load this plugin and must upgrade. Silent
@@ -374,7 +374,7 @@ No commits, publication or live-wallet installation were performed.
 ### IPlugin/1.0 refresh verification
 
 Verified locally on Linux x86_64 with Rust 1.88.0, GCC 14.2.0 and Qt 6.8.2, against
-the SDK of Silent commit `53ba804185e2b600fd2e5d45073deb57639839c9`
+the SDK of Silent commit `5f6f767554a5879e9123458c8fb89dcfb1e1d6da`
 (every interface IID reset to 1.0, IPlugin/1.0). No pricing or transport code
 changed for this refresh.
 

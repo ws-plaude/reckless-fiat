@@ -1,6 +1,6 @@
 # Silent plugin SDK snapshot
 
-The public plugin SDK of Silent commit `53ba804185e2b600fd2e5d45073deb57639839c9`.
+The public plugin SDK of Silent commit `5f6f767554a5879e9123458c8fb89dcfb1e1d6da`.
 The Silent files are that commit's Git blobs, byte for byte: every public header
 under `src/interfaces/` (with `backend/`), `src/theme/Palette.h` and the host's
 implementation of its declarations, `src/theme/Palette.cpp`. Unrelated host changes
