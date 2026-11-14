@@ -236,7 +236,7 @@ Only nixpkgs, rust-overlay, qt_static, qtbase and qtsvg are flake inputs.
 Just and Nix are required; Nix supplies the remaining build tools.
 
 The SDK targets Reckless commit
-`b2ec08ed9748525e79f63efc0b82bcaa4fde3f3c`, with immutable provenance in
+`89321a76063fd2de5a9d819ab5bb0b6ccbd4f771`, with immutable provenance in
 [`sdk/README.md`](sdk/README.md). It uses IPlugin/1.0, IModule/1.0 and
 IFeed/1.0. Older hosts,
 including IPlugin/12.0 `288bdd9`, cannot load this plugin and must upgrade. Reckless
@@ -374,7 +374,7 @@ No commits, publication or live-wallet installation were performed.
 ### Reckless rename refresh verification
 
 Verified locally on Linux x86_64 with Rust 1.88.0, GCC 14.2.0 and Qt 6.8.2, against
-the SDK of Reckless commit `b2ec08ed9748525e79f63efc0b82bcaa4fde3f3c`
+the SDK of Reckless commit `89321a76063fd2de5a9d819ab5bb0b6ccbd4f771`
 (the Reckless rename, ws-plaude/silent#113: every interface IID is now
 `dev.reckless.*`). No pricing or transport code changed for this refresh.
 
@@ -403,7 +403,7 @@ HOME, including the price feed check.
 SHA-256:
 
 - Bundle: `53be57d5d54d66a025c4e49310c77f06bf72443ba8e708ec65b4749c3f4b7f14`
-- SDK checksum manifest: `5fd4209548b773f230d26b0e03c2e6fb1e9e47a475dc6fe1c85e751a09b74b93`
+- SDK checksum manifest: `3f964dd5a77402bdbeb61fbace6715e368e80fccf02db8ad2accfa170b6188ca`
 
 Receipts: `/home/pyth/scratch/silent-113/plugins/silent-fiat/`. This is a local development build, not
 a Nix output. Windows/macOS builds, devices and live quotes were not tested.

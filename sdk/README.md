@@ -1,6 +1,6 @@
 # Reckless plugin SDK snapshot
 
-The public plugin SDK of Reckless commit `b2ec08ed9748525e79f63efc0b82bcaa4fde3f3c`.
+The public plugin SDK of Reckless commit `89321a76063fd2de5a9d819ab5bb0b6ccbd4f771`.
 The Reckless files are that commit's Git blobs, byte for byte: every public header
 under `src/interfaces/` (with `backend/`), `src/theme/Palette.h` and the host's
 implementation of its declarations, `src/theme/Palette.cpp`. Unrelated host changes
@@ -27,7 +27,7 @@ each Reckless file with `git show <commit>:<path>` and common.h with the locked
 qontrol source's `src/common.h`.
 
 The SHA-256 of `SHA256SUMS` itself identifies the complete ordered file set:
-`5fd4209548b773f230d26b0e03c2e6fb1e9e47a475dc6fe1c85e751a09b74b93`.
+`3f964dd5a77402bdbeb61fbace6715e368e80fccf02db8ad2accfa170b6188ca`.
 
 `python3 -I scripts/verify-sdk.py /path/to/reckless /path/to/qontrol-source`
 checks every file against the committed Reckless blobs and the qontrol source NAR
@@ -67,3 +67,5 @@ objects of every public QObject interface, the palette implementation, and
 matching static Qt Core/Gui/Widgets/Svg exports, not a wallet binary.
 Discovery objects and Qt archives are not linked into the production plugin.
 Data imports are marked DATA for MinGW auto-import.
+
+Since `89321a7` the snapshot also has `interfaces/widgets.h` and `Host::createQrDisplay()`, `createScanProgress()` and `createStepTrail()`: Reckless's own QR display, scan progress and step trail for a plugin's views (ws-plaude/silent#121). The new `Host` methods are appended after the existing ones.
