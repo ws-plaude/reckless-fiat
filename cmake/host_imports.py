@@ -1,4 +1,4 @@
-"""Describe silent.exe imports using target objects, without building the wallet."""
+"""Describe reckless.exe imports using target objects, without building the wallet."""
 
 import argparse
 from pathlib import Path
@@ -16,7 +16,7 @@ def symbols(nm, files):
         if len(fields) < 3:
             continue
         name, kind = fields[:2]
-        # Match Silent's gen_host_exports.sh exclusions.
+        # Match Reckless's gen_host_exports.sh exclusions.
         if name.startswith((".", "DW.ref.", "__emutls_")):
             continue
         if kind.upper() not in {"T", "W", "B", "D", "R", "S", "G", "V"}:
@@ -39,11 +39,11 @@ def main():
     args = parser.parse_args()
     exports = symbols(args.nm, args.files)
     definition = args.output.with_suffix(".def")
-    definition.write_text("LIBRARY silent.exe\nEXPORTS\n" + "".join(
+    definition.write_text("LIBRARY reckless.exe\nEXPORTS\n" + "".join(
         f"{name}{' DATA' if exports[name] else ''}\n" for name in sorted(exports)
     ))
     subprocess.run([
-        args.dlltool, "--dllname", "silent.exe", "--def", str(definition),
+        args.dlltool, "--dllname", "reckless.exe", "--def", str(definition),
         "--output-lib", str(args.output),
     ], check=True)
 

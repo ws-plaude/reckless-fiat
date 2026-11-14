@@ -31,7 +31,7 @@ expect_failure() {
     echo "refused as expected: $(tail -n 1 "$work/stderr")"
 }
 
-# Runs one roots helper as packSilentBundle does: in a command substitution behind
+# Runs one roots helper as packRecklessBundle does: in a command substitution behind
 # `|| exit 1`, where errexit does not apply inside the helper.
 roots() {
     bash -c 'set -euo pipefail; source "$1"; roots=$("$2" "$3") || exit 1; printf "%s\n" "$roots"' \
@@ -54,8 +54,8 @@ struct Note {
     unsigned char desc[32];
 };
 extern "C" __attribute__((used, section(".note.qt.metadata"), aligned(4))) const Note qt_metadata = {
-    12, 29, 0x74510001, "qt-project!",
-    {1, 6, 6, 0, 0xa1, 0x02, 0x76, 'd', 'e', 'v', '.', 's', 'i', 'l', 'e', 'n', 't', '.',
+    12, 32, 0x74510001, "qt-project!",
+    {1, 6, 6, 0, 0xa1, 0x02, 0x78, 0x18, 'd', 'e', 'v', '.', 'r', 'e', 'c', 'k', 'l', 'e', 's', 's', '.',
      'I', 'P', 'l', 'u', 'g', 'i', 'n', '/', '1', '.', '0'}};
 extern "C" void fixture_fail() { throw std::runtime_error("fixture"); }
 extern "C" int fixture_pid() { return getpid(); }
@@ -90,13 +90,13 @@ cat > "$work/fixture.json" <<'EOF'
 {"id": "fixture", "name": "Fixture", "version": "1.0.0", "description": "Fixture plugin",
  "author": "Fixture", "capabilities": ["feed"]}
 EOF
-printf 'hello = Hello\n' > "$work/silent_en.lang"
+printf 'hello = Hello\n' > "$work/reckless_en.lang"
 
 export out version=1.0.0
-export bundleName=fixture.silent bundleLibrary=libfixture.so bundleStage=lib
+export bundleName=fixture.reckless bundleLibrary=libfixture.so bundleStage=lib
 export bundleTargetOs=linux bundleScript="$source_dir/scripts/bundle.py"
-export bundleMetadata="$work/fixture.json" bundleTranslations="$work/silent_en.lang"
-export bundleIid=dev.silent.IPlugin/1.0 bundleQtVersion=6.6
+export bundleMetadata="$work/fixture.json" bundleTranslations="$work/reckless_en.lang"
+export bundleIid=dev.reckless.IPlugin/1.0 bundleQtVersion=6.6
 export bundleHostQt="$NIX_STORE/qqqqqqqq-qt6-static-combined-6.6.3"
 
 # The nixpkgs stdenv hook machinery (setup.sh runHook, _callImplicitHook, fixupPhase).
@@ -139,23 +139,23 @@ preFixup="source $hook"
 
 fixupPhase
 
-[ "${postFixupHooks[-1]}" = packSilentBundle ] || fail "packSilentBundle is not the last postFixupHooks entry"
+[ "${postFixupHooks[-1]}" = packRecklessBundle ] || fail "packRecklessBundle is not the last postFixupHooks entry"
 contents=$(cd "$out" && find . -mindepth 1 | LC_ALL=C sort)
-[ "$contents" = "$(printf '%s\n' ./fixture.silent ./nix-support ./nix-support/runtime-dependencies)" ] \
+[ "$contents" = "$(printf '%s\n' ./fixture.reckless ./nix-support ./nix-support/runtime-dependencies)" ] \
     || fail "unexpected output files: $contents"
 expected_roots=$(printf '%s\n' "$NIX_STORE/aaaaaaaa-gcc-lib" "$NIX_STORE/bbbbbbbb-glibc" \
     "$NIX_STORE/iiiiiiii-gcc-real")
 [ "$(cat "$out/nix-support/runtime-dependencies")" = "$expected_roots" ] \
     || fail "runtime dependencies: $(cat "$out/nix-support/runtime-dependencies")"
 
-python3 -I - "$out/fixture.silent" "$work/payload.so" <<'EOF'
+python3 -I - "$out/fixture.reckless" "$work/payload.so" <<'EOF'
 import json, sys, zipfile
 with zipfile.ZipFile(sys.argv[1]) as bundle:
-    assert bundle.namelist() == ["manifest.json", "payload/libfixture.so", "i18n/silent_en.lang"], bundle.namelist()
+    assert bundle.namelist() == ["manifest.json", "payload/libfixture.so", "i18n/reckless_en.lang"], bundle.namelist()
     manifest = json.loads(bundle.read("manifest.json"))
-    assert manifest["entry"]["compatibility"]["iid"] == "dev.silent.IPlugin/1.0", manifest
+    assert manifest["entry"]["compatibility"]["iid"] == "dev.reckless.IPlugin/1.0", manifest
     assert (manifest["entry"]["compatibility"]["qt_major"], manifest["entry"]["compatibility"]["qt_minor"]) == (6, 6)
-    assert manifest["translations"] == ["i18n/silent_en.lang"], manifest
+    assert manifest["translations"] == ["i18n/reckless_en.lang"], manifest
     open(sys.argv[2], "wb").write(bundle.read("payload/libfixture.so"))
 EOF
 [ "$(patchelf --print-soname "$work/payload.so")" = libfixture-autopatchelf.so ] \
@@ -171,8 +171,8 @@ pack_refused() {
     rm -rf "$refused"
     mkdir -p "$refused/lib"
     cp "$1" "$refused/lib/libfixture.so"
-    expect_failure "$2" bash -c 'set -euo pipefail; out="$2"; source "$1"; packSilentBundle' _ "$hook" "$refused"
-    if [ -e "$refused/fixture.silent" ] || [ ! -f "$refused/lib/libfixture.so" ]; then
+    expect_failure "$2" bash -c 'set -euo pipefail; out="$2"; source "$1"; packRecklessBundle' _ "$hook" "$refused"
+    if [ -e "$refused/fixture.reckless" ] || [ ! -f "$refused/lib/libfixture.so" ]; then
         fail "a refused library was packed"
     fi
 }
@@ -185,18 +185,18 @@ pack_refused "$work/hostqt.so" "references the host Qt"
 # an own Qt library, a failing patchelf and an empty DT_NEEDED list.
 cp "$work/payload.so" "$work/refused.so"
 patchelf --set-rpath "$gcc_lib" "$work/refused.so"
-expect_failure 'no RUNPATH entry' roots silentElfRoots "$work/refused.so"
+expect_failure 'no RUNPATH entry' roots recklessElfRoots "$work/refused.so"
 patchelf --set-rpath "\$ORIGIN:$gcc_lib:$glibc" "$work/refused.so"
-expect_failure 'is not a dependency store path' roots silentElfRoots "$work/refused.so"
+expect_failure 'is not a dependency store path' roots recklessElfRoots "$work/refused.so"
 cp "$work/payload.so" "$work/qt.so"
 patchelf --add-needed libQt6Core.so.6 "$work/qt.so"
-expect_failure 'Qt comes from the Silent process' roots silentElfRoots "$work/qt.so"
+expect_failure 'Qt comes from the Reckless process' roots recklessElfRoots "$work/qt.so"
 mock_tool "$work/failing/patchelf" 'exit 3'
-expect_failure '--print-rpath' env PATH="$work/failing:$PATH" bash -c "$(declare -f roots); roots silentElfRoots $work/payload.so"
+expect_failure '--print-rpath' env PATH="$work/failing:$PATH" bash -c "$(declare -f roots); roots recklessElfRoots $work/payload.so"
 mock_tool "$work/needed-failing/patchelf" "[ \"\$1\" = --print-rpath ] && exec $(command -v patchelf) \"\$@\"; exit 3"
-expect_failure '--print-needed' env PATH="$work/needed-failing:$PATH" bash -c "$(declare -f roots); roots silentElfRoots $work/payload.so"
+expect_failure '--print-needed' env PATH="$work/needed-failing:$PATH" bash -c "$(declare -f roots); roots recklessElfRoots $work/payload.so"
 mock_tool "$work/empty/patchelf" 'exit 0'
-expect_failure 'has no DT_NEEDED entry' env PATH="$work/empty:$PATH" bash -c "$(declare -f roots); roots silentElfRoots $work/payload.so"
+expect_failure 'has no DT_NEEDED entry' env PATH="$work/empty:$PATH" bash -c "$(declare -f roots); roots recklessElfRoots $work/payload.so"
 
 # PE: providers are followed transitively and matched case-insensitively, the host and
 # system DLLs are not roots, a build input DLL (LINK_DLL_FOLDERS) is a provider.
@@ -204,7 +204,7 @@ gcc_dlls="$NIX_STORE/eeeeeeee-gcc-lib/x86_64-w64-mingw32/lib"
 mcf_dlls="$NIX_STORE/ffffffff-mcfgthread/bin"
 pthread_dlls="$NIX_STORE/pppppppp-pthreads/bin"
 mkdir -p "$gcc_dlls" "$mcf_dlls" "$pthread_dlls" "$work/nomingw"
-printf '%s\n' silent.exe LIBSTDC++-6.DLL Kernel32.dll WS2_32.dll api-ms-win-core-synch-l1-2-0.dll \
+printf '%s\n' reckless.exe LIBSTDC++-6.DLL Kernel32.dll WS2_32.dll api-ms-win-core-synch-l1-2-0.dll \
     pthreadGC2.dll > "$work/libplugin.dll"
 printf '%s\n' libgcc_s_seh-1.dll KERNEL32.dll msvcrt.dll libmcfgthread-1.dll > "$gcc_dlls/libstdc++-6.dll"
 printf '%s\n' KERNEL32.dll msvcrt.dll libmcfgthread-1.dll > "$gcc_dlls/libgcc_s_seh-1.dll"
@@ -213,7 +213,7 @@ printf '%s\n' KERNEL32.dll msvcrt.dll > "$pthread_dlls/pthreadGC2.dll"
 mock_tool "$work/objdump" 'sed "s/^/\tDLL Name: /" "$2"'
 export OBJDUMP="$work/objdump" bundleDllProviders="$gcc_dlls $mcf_dlls"
 export LINK_DLL_FOLDERS="$NIX_STORE/pppppppp-pthreads/lib:$pthread_dlls"
-pe_roots=$(roots silentPeRoots "$work/libplugin.dll" | LC_ALL=C sort -u)
+pe_roots=$(roots recklessPeRoots "$work/libplugin.dll" | LC_ALL=C sort -u)
 [ "$pe_roots" = "$(printf '%s\n' "$NIX_STORE/eeeeeeee-gcc-lib" "$NIX_STORE/ffffffff-mcfgthread" \
     "$NIX_STORE/pppppppp-pthreads")" ] || fail "PE roots: $pe_roots"
 echo "windows DLL providers: ok"
@@ -221,19 +221,19 @@ echo "windows DLL providers: ok"
 # PE refusals: a missing MinGW runtime, an unknown DLL, a Qt DLL, a failing objdump and an
 # empty import list.
 expect_failure 'imports LIBSTDC++-6.DLL' env bundleDllProviders="$work/nomingw" \
-    bash -c "$(declare -f roots); roots silentPeRoots $work/libplugin.dll"
+    bash -c "$(declare -f roots); roots recklessPeRoots $work/libplugin.dll"
 printf '%s\n' KERNEL32.dll libssl-3-x64.dll > "$work/unknown.dll"
-expect_failure 'imports libssl-3-x64.dll' roots silentPeRoots "$work/unknown.dll"
+expect_failure 'imports libssl-3-x64.dll' roots recklessPeRoots "$work/unknown.dll"
 printf '%s\n' KERNEL32.dll Qt6Core.dll > "$work/qt.dll"
-expect_failure 'Qt comes from the Silent process' roots silentPeRoots "$work/qt.dll"
-expect_failure ' -p ' env OBJDUMP="$work/failing/patchelf" bash -c "$(declare -f roots); roots silentPeRoots $work/libplugin.dll"
+expect_failure 'Qt comes from the Reckless process' roots recklessPeRoots "$work/qt.dll"
+expect_failure ' -p ' env OBJDUMP="$work/failing/patchelf" bash -c "$(declare -f roots); roots recklessPeRoots $work/libplugin.dll"
 : > "$work/empty.dll"
-expect_failure 'has no DLL import' roots silentPeRoots "$work/empty.dll"
+expect_failure 'has no DLL import' roots recklessPeRoots "$work/empty.dll"
 
 # Mach-O: system libraries only, no store path, rpath or own Qt; tool failures refused.
 macho_roots() {
     mock_tool "$work/llvm-objdump" "cat '$1'"
-    bundleObjdump="$work/llvm-objdump" roots silentMachORoots lib.dylib
+    bundleObjdump="$work/llvm-objdump" roots recklessMachORoots lib.dylib
 }
 load_command() {
     printf 'Load command %s\n          cmd %s\n      cmdsize 56\n         %s %s (offset 24)\n' "$@"
@@ -249,9 +249,9 @@ expect_failure 'is not a macOS system library' macho_roots "$work/store.txt"
 { cat "$work/system.txt"; load_command 15 LC_RPATH path @loader_path; } > "$work/rpath.txt"
 expect_failure 'LC_RPATH:@loader_path' macho_roots "$work/rpath.txt"
 { cat "$work/system.txt"; load_command 16 LC_LOAD_DYLIB name @rpath/QtCore.framework/Versions/A/QtCore; } > "$work/qt.txt"
-expect_failure 'Qt comes from the Silent process' macho_roots "$work/qt.txt"
+expect_failure 'Qt comes from the Reckless process' macho_roots "$work/qt.txt"
 load_command 3 LC_ID_DYLIB name @rpath/libplugin.dylib > "$work/none.txt"
 expect_failure 'loads no library' macho_roots "$work/none.txt"
 mock_tool "$work/llvm-objdump-failing" 'exit 3'
-expect_failure '--private-headers' env bundleObjdump="$work/llvm-objdump-failing" bash -c "$(declare -f roots); roots silentMachORoots lib.dylib"
+expect_failure '--private-headers' env bundleObjdump="$work/llvm-objdump-failing" bash -c "$(declare -f roots); roots recklessMachORoots lib.dylib"
 echo "macos system libraries: ok"

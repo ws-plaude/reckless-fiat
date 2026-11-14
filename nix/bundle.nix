@@ -1,6 +1,6 @@
 # Derivation attributes that build the plugin library, let the stdenv fixups process it
 # loose, then pack the one importable bundle with scripts/bundle.py (nix/bundle-hook.sh).
-# The output is $out/<plugin>.silent and $out/nix-support/runtime-dependencies, which keeps
+# The output is $out/<plugin>.reckless and $out/nix-support/runtime-dependencies, which keeps
 # the library's runtime store paths alive: Nix cannot see them inside the ZIP.
 { tools, src }:
 { platform, target, plugin, metadata, translations ? [ ] }:
@@ -14,10 +14,10 @@ let
   stage = if windows then "bin" else "lib";
   # The IID CMake reads from the vendored SDK.
   iids = builtins.filter (match: match != null)
-    (map (builtins.match "#define SILENT_IPlugin_IID \"([^\"]+)\"")
+    (map (builtins.match "#define RECKLESS_IPlugin_IID \"([^\"]+)\"")
       (lib.splitString "\n" (builtins.readFile (src + "/sdk/include/src/interfaces/module.h"))));
 in
-assert lib.assertMsg (builtins.length iids == 1) "module.h must define SILENT_IPlugin_IID once";
+assert lib.assertMsg (builtins.length iids == 1) "module.h must define RECKLESS_IPlugin_IID once";
 {
   # The library target only: the CMake bundle target would zip it before the fixups.
   ninjaFlags = [ plugin ];
@@ -29,7 +29,7 @@ assert lib.assertMsg (builtins.length iids == 1) "module.h must define SILENT_IP
   preFixup = ''
     source ${./bundle-hook.sh}
   '';
-  bundleName = "${plugin}.silent";
+  bundleName = "${plugin}.reckless";
   bundleLibrary = library;
   bundleStage = stage;
   bundleTargetOs = targetOs;

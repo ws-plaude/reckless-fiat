@@ -21,7 +21,7 @@ class BundleTest(unittest.TestCase):
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.root = Path(self.directory.name)
-        self.output = self.root / "plugin.silent"
+        self.output = self.root / "plugin.reckless"
 
     def tearDown(self):
         self.directory.cleanup()
@@ -83,7 +83,7 @@ class BundleTest(unittest.TestCase):
         self.assertEqual(self.output.read_bytes(), first)
 
     def test_build_mismatches(self):
-        for old_iid in ("dev.silent.IPlugin/7.0", "dev.silent.IPlugin/8.0", "dev.silent.IPlugin/9.0"):
+        for old_iid in ("dev.reckless.IPlugin/7.0", "dev.reckless.IPlugin/8.0", "dev.reckless.IPlugin/9.0"):
             with self.subTest(iid=old_iid):
                 self.assert_refused(self.package(iid=old_iid),
                                     f"library declares IID {IID}, the SDK declares {old_iid}")
@@ -119,23 +119,23 @@ class BundleTest(unittest.TestCase):
                 self.assert_refused(self.package(metadata=metadata), message)
 
     def test_translations(self):
-        spanish = self.catalog("silent_es.lang")
-        english = self.catalog("silent_en.lang", "clé=valeur\n".encode())
+        spanish = self.catalog("reckless_es.lang")
+        english = self.catalog("reckless_en.lang", "clé=valeur\n".encode())
         self.assertEqual(self.package(translations=[spanish, english]).returncode, 0)
         with zipfile.ZipFile(self.output) as bundle:
-            names = ["i18n/silent_en.lang", "i18n/silent_es.lang"]
+            names = ["i18n/reckless_en.lang", "i18n/reckless_es.lang"]
             self.assertEqual(bundle.namelist()[2:], names)
             self.assertEqual(json.loads(bundle.read("manifest.json"))["translations"], names)
             self.assertEqual(bundle.read(names[0]), english.read_bytes())
         self.output.unlink()
         cases = [
-            ([self.catalog("es.lang")], "is not named silent_<locale>.lang"),
-            ([self.catalog("silent_.lang")], "is not named silent_<locale>.lang"),
-            ([self.catalog("silent_.es.lang")], "is not named silent_<locale>.lang"),
-            ([self.catalog("silent_e s.lang")], "is not named silent_<locale>.lang"),
-            ([self.catalog("silent_es.json")], "is not named silent_<locale>.lang"),
-            ([spanish, self.catalog("silent_es.lang")], "duplicate translation silent_es.lang"),
-            ([self.catalog("silent_fr.lang", b"\xff\n")], "is not UTF-8 text"),
+            ([self.catalog("es.lang")], "is not named reckless_<locale>.lang"),
+            ([self.catalog("reckless_.lang")], "is not named reckless_<locale>.lang"),
+            ([self.catalog("reckless_.es.lang")], "is not named reckless_<locale>.lang"),
+            ([self.catalog("reckless_e s.lang")], "is not named reckless_<locale>.lang"),
+            ([self.catalog("reckless_es.json")], "is not named reckless_<locale>.lang"),
+            ([spanish, self.catalog("reckless_es.lang")], "duplicate translation reckless_es.lang"),
+            ([self.catalog("reckless_fr.lang", b"\xff\n")], "is not UTF-8 text"),
         ]
         for translations, message in cases:
             with self.subTest(message=message, translations=translations):

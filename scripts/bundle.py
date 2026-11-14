@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package the built plugin library as one importable Silent bundle (a ZIP archive).
+"""Package the built plugin library as one importable Reckless bundle (a ZIP archive).
 
 The compatibility block is read from the Qt metadata record embedded in the library
 bytes, then checked against the Qt version and plugin IID CMake built against.
@@ -35,7 +35,7 @@ def fail(message):
 
 
 def valid_name(name):
-    """Same rule as Silent for a plugin id or a catalog locale."""
+    """Same rule as Reckless for a plugin id or a catalog locale."""
     return not name.startswith(".") and re.fullmatch(r"[A-Za-z0-9._-]+", name) is not None
 
 
@@ -72,9 +72,9 @@ def read_translations(paths):
     """Catalog bytes by archive path, sorted by file name."""
     catalogs = {}
     for path in sorted(paths, key=lambda path: path.name):
-        match = re.fullmatch(r"silent_(.+)\.lang", path.name)
+        match = re.fullmatch(r"reckless_(.+)\.lang", path.name)
         if not match or not valid_name(match[1]):
-            fail(f"translation {path} is not named silent_<locale>.lang")
+            fail(f"translation {path} is not named reckless_<locale>.lang")
         name = f"i18n/{path.name}"
         if name in catalogs:
             fail(f"duplicate translation {path.name}")

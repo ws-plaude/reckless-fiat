@@ -1,12 +1,12 @@
-# Distribute fiat as one Silent bundle (ws-plaude/silent#69)
+# Distribute fiat as one Reckless bundle (ws-plaude/silent#69)
 
-Scope: producer side only. Do not edit Silent, the price
+Scope: producer side only. Do not edit Reckless, the price
 contract, transport, dependencies or active plugin installations.
 
-1. Refresh the SDK to Silent `53a5b96` (IPlugin/8.0): every public interface header,
+1. Refresh the SDK to Reckless `53a5b96` (IPlugin/8.0): every public interface header,
    the palette header and its host implementation, and the locked qontrol
-   `common.h`. Drop the generated `silent.h`. Update checksums and `verify-sdk.py`.
-2. Package one ZIP bundle, `fiat.silent`: root `manifest.json` (format 1, metadata
+   `common.h`. Drop the generated `reckless.h`. Update checksums and `verify-sdk.py`.
+2. Package one ZIP bundle, `fiat.reckless`: root `manifest.json` (format 1, metadata
    from `cpp/fiat.json`, native entry, compatibility, empty translations) and
    `payload/<library>`. CMake supplies IID, OS, architecture and Qt version; the
    script checks them against the library's embedded Qt metadata and copies its

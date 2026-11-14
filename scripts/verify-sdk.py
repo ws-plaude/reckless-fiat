@@ -8,20 +8,20 @@ from pathlib import Path
 import subprocess
 
 
-SILENT_COMMIT = "5f6f767554a5879e9123458c8fb89dcfb1e1d6da"
+RECKLESS_COMMIT = "b2ec08ed9748525e79f63efc0b82bcaa4fde3f3c"
 QONTROL_HEADER = "lib/qontrol/src/common.h"
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("silent_repo", type=Path)
+    parser.add_argument("reckless_repo", type=Path)
     parser.add_argument("qontrol_source", type=Path)
-    parser.add_argument("--worktree", action="store_true", help="review only: compare the Silent working tree, not the pinned commit")
+    parser.add_argument("--worktree", action="store_true", help="review only: compare the Reckless working tree, not the pinned commit")
     args = parser.parse_args()
     sdk = Path(__file__).resolve().parent.parent / "sdk"
-    git = ["git", "-C", str(args.silent_repo.resolve())]
-    lock_source = (args.silent_repo / "flake.lock").read_bytes() if args.worktree else subprocess.check_output(
-        [*git, "show", f"{SILENT_COMMIT}:flake.lock"]
+    git = ["git", "-C", str(args.reckless_repo.resolve())]
+    lock_source = (args.reckless_repo / "flake.lock").read_bytes() if args.worktree else subprocess.check_output(
+        [*git, "show", f"{RECKLESS_COMMIT}:flake.lock"]
     )
     lock = json.loads(lock_source)
     locked_qontrol = lock["nodes"]["qontrol"]["locked"]
@@ -30,9 +30,9 @@ def main():
          str(args.qontrol_source.resolve())], text=True
     ).strip()
     if qontrol_hash != locked_qontrol["narHash"]:
-        raise SystemExit("qontrol source differs from the target Silent flake.lock")
+        raise SystemExit("qontrol source differs from the target Reckless flake.lock")
 
-    tree = ["ls-files"] if args.worktree else ["ls-tree", "-r", "--name-only", SILENT_COMMIT]
+    tree = ["ls-files"] if args.worktree else ["ls-tree", "-r", "--name-only", RECKLESS_COMMIT]
     interface_paths = subprocess.check_output([*git, *tree, "src/interfaces/"], text=True).splitlines()
     expected_paths = {path for path in interface_paths if path.endswith(".h")} | {
         "src/theme/Palette.h", "src/theme/Palette.cpp", QONTROL_HEADER,
@@ -47,8 +47,8 @@ def main():
         if path == QONTROL_HEADER:
             source = (args.qontrol_source / "src/common.h").read_bytes()
         else:
-            source = (args.silent_repo / path).read_bytes() if args.worktree else subprocess.check_output(
-                [*git, "show", f"{SILENT_COMMIT}:{path}"]
+            source = (args.reckless_repo / path).read_bytes() if args.worktree else subprocess.check_output(
+                [*git, "show", f"{RECKLESS_COMMIT}:{path}"]
             )
         if hashlib.sha256(source).hexdigest() != expected_hash:
             raise SystemExit(f"Checksum differs from immutable source: {path}")
@@ -60,8 +60,8 @@ def main():
         for path in (sdk / "include").rglob("*") if path.is_file()
     }
     if paths != actual_paths or paths != expected_paths:
-        raise SystemExit("SDK must contain exactly the checksummed public SDK files of the Silent tree")
-    print(f"All {len(paths)} SDK files match Silent {'working tree' if args.worktree else SILENT_COMMIT} "
+        raise SystemExit("SDK must contain exactly the checksummed public SDK files of the Reckless tree")
+    print(f"All {len(paths)} SDK files match Reckless {'working tree' if args.worktree else RECKLESS_COMMIT} "
           f"and locked qontrol {locked_qontrol['rev']} ({qontrol_hash})")
 
 

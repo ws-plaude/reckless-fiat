@@ -12,15 +12,15 @@ find_program(HOST_DLLTOOL NAMES ${CMAKE_C_COMPILER_TARGET}-dlltool x86_64-w64-mi
 # These objects describe exports only. They are never linked into the plugin.
 # Every public QObject interface and the host's public palette implementation,
 # so any SDK signal, meta-object or palette function resolves.
-set(silent_sdk_objects)
+set(reckless_sdk_objects)
 foreach(header account feed host keys module signer storage theme transactions)
-    list(APPEND silent_sdk_objects "${SILENT_SDK}/src/interfaces/${header}.h")
+    list(APPEND reckless_sdk_objects "${RECKLESS_SDK}/src/interfaces/${header}.h")
 endforeach()
-add_library(silent_sdk_symbols OBJECT "${CMAKE_CURRENT_LIST_DIR}/HostSymbol.cpp"
-    "${SILENT_SDK}/src/theme/Palette.cpp" ${silent_sdk_objects})
-target_include_directories(silent_sdk_symbols PRIVATE "${SILENT_SDK}/src")
-target_link_libraries(silent_sdk_symbols PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
-set(SILENT_HOST_IMPORT_LIB "${CMAKE_BINARY_DIR}/libsilent_host_imports.a")
+add_library(reckless_sdk_symbols OBJECT "${CMAKE_CURRENT_LIST_DIR}/HostSymbol.cpp"
+    "${RECKLESS_SDK}/src/theme/Palette.cpp" ${reckless_sdk_objects})
+target_include_directories(reckless_sdk_symbols PRIVATE "${RECKLESS_SDK}/src")
+target_link_libraries(reckless_sdk_symbols PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets)
+set(RECKLESS_HOST_IMPORT_LIB "${CMAKE_BINARY_DIR}/libreckless_host_imports.a")
 set(host_qt_archives)
 foreach(component Core Gui Widgets Svg)
     get_target_property(qt_type Qt6::${component} TYPE)
@@ -29,11 +29,11 @@ foreach(component Core Gui Widgets Svg)
     endif()
     list(APPEND host_qt_archives "$<TARGET_FILE:Qt6::${component}>")
 endforeach()
-add_custom_command(OUTPUT "${SILENT_HOST_IMPORT_LIB}"
+add_custom_command(OUTPUT "${RECKLESS_HOST_IMPORT_LIB}"
     COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_LIST_DIR}/host_imports.py"
         --nm "${CMAKE_NM}" --dlltool "${HOST_DLLTOOL}"
-        --output "${SILENT_HOST_IMPORT_LIB}" $<TARGET_OBJECTS:silent_sdk_symbols> ${host_qt_archives}
-    DEPENDS silent_sdk_symbols $<TARGET_OBJECTS:silent_sdk_symbols> ${host_qt_archives}
+        --output "${RECKLESS_HOST_IMPORT_LIB}" $<TARGET_OBJECTS:reckless_sdk_symbols> ${host_qt_archives}
+    DEPENDS reckless_sdk_symbols $<TARGET_OBJECTS:reckless_sdk_symbols> ${host_qt_archives}
         "${CMAKE_CURRENT_LIST_DIR}/host_imports.py"
     COMMAND_EXPAND_LISTS VERBATIM)
-add_custom_target(silent_host_imports DEPENDS "${SILENT_HOST_IMPORT_LIB}")
+add_custom_target(reckless_host_imports DEPENDS "${RECKLESS_HOST_IMPORT_LIB}")

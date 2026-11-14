@@ -1,4 +1,4 @@
-# Silent fiat prices
+# Reckless fiat prices
 
 Independent Rust price aggregation with a thin Qt/CXX `IPlugin/1.0` / `IFeed/1.0`
 runtime plugin, distributed as one bundle file. No server, database, backfill, settings, UI or persistence.
@@ -144,11 +144,11 @@ seven passed in both feature configurations during the IPlugin/1.0 refresh below
 Build and verify locally using Rust/Cargo 1.88+, CMake 3.22+, C++20, Qt6
 Core/Gui/Widgets headers and Python 3 for packaging. Linux also needs OpenSSL
 development files and pkg-config.
-NativeTls uses Schannel on Windows and Security.framework on macOS. No Silent checkout is needed. The plugin
+NativeTls uses Schannel on Windows and Security.framework on macOS. No Reckless checkout is needed. The plugin
 resolves Qt and interface symbols from the host rather than linking another Qt
 runtime. Match the host's Qt version, architecture and C++ ABI. A local build
 loads its C++ runtime and OpenSSL from the system library paths; only Qt and
-qontrol come from Silent.
+qontrol come from Reckless.
 
 Cargo's incompatible-Rust-version fallback resolver is enabled. `Cargo.lock` is
 kept for reproducible plugin releases. CMake uses `cargo build --locked`; update
@@ -164,7 +164,7 @@ The checked-in lockfile must match the manifest.
 
 ### Bundle
 
-Every build produces one importable ZIP bundle, `fiat.silent`. Silent detects the
+Every build produces one importable ZIP bundle, `fiat.reckless`. Reckless detects the
 format from the content, so the extension is only a convention and the file can be
 renamed. The bundle holds exactly two entries and no directory records:
 
@@ -172,7 +172,7 @@ renamed. The bundle holds exactly two entries and no directory records:
   `author` and `capabilities` of `cpp/fiat.json`, the native `entry` and an empty
   `translations` list. The plugin ships no catalogs. `capabilities` is `["feed"]`:
   its instance implements the existing IFeed price interface. This is metadata
-  only; it selects nothing in Silent.
+  only; it selects nothing in Reckless.
 - `payload/<library>`: `libfiat.so`, `libfiat.dll` or `libfiat.dylib`.
 
 `scripts/bundle.py` rejects duplicate or unknown metadata keys, missing or empty
@@ -182,9 +182,9 @@ strings, an invalid id and a version other than the CMake project version.
 `qt_minor` and `arch_requirements`. They are read from the Qt metadata record of the
 linked library itself (the ELF note, PE section or Mach-O section), and `target_os`
 and `target_arch` from the library's format and machine. Packaging fails unless
-exactly one record exists, its IID equals the SDK's `SILENT_IPlugin_IID`, its Qt
+exactly one record exists, its IID equals the SDK's `RECKLESS_IPlugin_IID`, its Qt
 major/minor equal the Qt Core version CMake found, and its format matches the CMake
-target system. Silent refuses a bundle whose manifest disagrees with its library. Packaging reads
+target system. Reckless refuses a bundle whose manifest disagrees with its library. Packaging reads
 the library and never loads it. Entries carry a fixed timestamp, so identical
 inputs give an identical bundle.
 
@@ -196,11 +196,11 @@ build Linux x86_64, Windows x86_64, macOS ARM64 and macOS x86_64 respectively.
 sequentially. Nix, Cargo and CMake are limited to one job.
 Local `build-local`, `test`, `lint` and `clean` recipes remain available.
 
-The bundles are `result-linux/fiat.silent`, `result-windows/fiat.silent`,
-`result-apple-arm/fiat.silent` and `result-apple-x86/fiat.silent`. No loose library
+The bundles are `result-linux/fiat.reckless`, `result-windows/fiat.reckless`,
+`result-apple-arm/fiat.reckless` and `result-apple-x86/fiat.reckless`. No loose library
 or JSON is installed. Nothing is installed into a wallet.
 
-The bundle is not standalone. Qt and qontrol come from the Silent process: the
+The bundle is not standalone. Qt and qontrol come from the Reckless process: the
 plugin compiles against the host's static Qt 6.6.3 headers and links neither. The
 library brings its own runtime dependencies:
 
@@ -209,9 +209,9 @@ library brings its own runtime dependencies:
 - Windows: libstdc++-6.dll, libgcc_s_seh-1.dll and libmcfgthread-1.dll from the
   MinGW toolchain, any DLL of a build input, and Windows system DLLs. The bundle
   does not carry the toolchain DLLs: Windows finds them by name among the modules
-  already loaded in Silent or next to `silent.exe`, never in the store, so the
-  bundle alone is not portable. Nothing here checks that a Silent release ships
-  matching versions. The build fails on any other import that is not `silent.exe`
+  already loaded in Reckless or next to `reckless.exe`, never in the store, so the
+  bundle alone is not portable. Nothing here checks that a Reckless release ships
+  matching versions. The build fails on any other import that is not `reckless.exe`
   or a known Windows system DLL.
 - macOS: the system libc++ and frameworks only. The build fails if the library
   loads anything else or carries an rpath.
@@ -222,7 +222,7 @@ packing it fails if the library needs a Qt library of its own or names the host 
 store path. The ZIP hides the library's store paths from Nix, so `nix-support/runtime-dependencies`
 lists the store paths that hold the library's runtime dependencies (the RUNPATH
 directory and, for a symlink, its target), or on Windows the store providers of
-those DLLs. They live as long as the build output: Silent imports an encrypted
+those DLLs. They live as long as the build output: Reckless imports an encrypted
 copy of the bundle and holds no garbage-collector root, so keep `result-linux` (or
 another root) while the imported plugin is in use. Without it, a garbage collection
 deletes those libraries and the plugin no longer loads. `nix/bundle-hook-test.sh`
@@ -231,15 +231,15 @@ C++ compiler, `patchelf`, `strip` and Python 3.
 
 The repository owns its toolchains in `nix/`: pinned Qt 6.6.3, Rust, MinGW and
 LLVM 18 with the Xcode 12.2 SDK (macOS 11 deployment target). Cargo dependencies
-are vendored from `Cargo.lock`. No Silent, bwk, spdk or qontrol build is involved.
+are vendored from `Cargo.lock`. No Reckless, bwk, spdk or qontrol build is involved.
 Only nixpkgs, rust-overlay, qt_static, qtbase and qtsvg are flake inputs.
 Just and Nix are required; Nix supplies the remaining build tools.
 
-The SDK targets Silent commit
-`5f6f767554a5879e9123458c8fb89dcfb1e1d6da`, with immutable provenance in
+The SDK targets Reckless commit
+`b2ec08ed9748525e79f63efc0b82bcaa4fde3f3c`, with immutable provenance in
 [`sdk/README.md`](sdk/README.md). It uses IPlugin/1.0, IModule/1.0 and
 IFeed/1.0. Older hosts,
-including IPlugin/12.0 `288bdd9`, cannot load this plugin and must upgrade. Silent
+including IPlugin/12.0 `288bdd9`, cannot load this plugin and must upgrade. Reckless
 refuses an IPlugin/1.0 mismatch before loading the library. The SDK is not
 downgraded to support older hosts. The bundle declares Qt and architecture
 requirements, but nothing can check the compiler ABI: match the host's toolchain
@@ -250,7 +250,7 @@ retains already-closing instances and acknowledges `shutdown(req_id)` only after
 worker completion, join and backend destruction. The host must await that public
 completion before unloading. Cancellation of an HTTP request is not completion.
 
-Windows generates a `silent.exe` import archive from target-compiled SDK moc
+Windows generates a `reckless.exe` import archive from target-compiled SDK moc
 discovery objects and matching static Qt exports. No wallet executable is built
 or fetched. Discovery objects and Qt archives are not linked into the plugin.
 Linux and macOS resolve the host's exported symbols at load time.
@@ -282,8 +282,8 @@ cmake -S . -B build
 cmake --build build --parallel 1
 ```
 
-The bundle is `build/fiat.silent`, or `build/<configuration>/fiat.silent` with
-multi-configuration generators. Import it through Silent's plugin import.
+The bundle is `build/fiat.reckless`, or `build/<configuration>/fiat.reckless` with
+multi-configuration generators. Import it through Reckless's plugin import.
 `cmake --install` installs only the bundle. No live-wallet installation is
 performed by these build commands.
 
@@ -300,12 +300,12 @@ Windows and macOS builds are not verified by a Linux build.
 
 ## Tests
 
-`just test` runs only standalone Rust tests. `just test-host /path/to/silent`
+`just test` runs only standalone Rust tests. `just test-host /path/to/reckless`
 explicitly opts into real host integration tests in `build-host-tests/`.
 Manual CMake invocation needs `-DFIAT_TESTS=ON` and
-`-DSILENT_TEST_SOURCE_DIR=/path/to/silent`. The host headers must match the SDK.
-That checkout must also hold its built `lib/include/silent.h`, `lib/libsilent.a`
-and `lib/qontrol` (Silent's `./build.sh`), from the same commit.
+`-DRECKLESS_TEST_SOURCE_DIR=/path/to/reckless`. The host headers must match the SDK.
+That checkout must also hold its built `lib/include/reckless.h`, `lib/libreckless.a`
+and `lib/qontrol` (Reckless's `./build.sh`), from the same commit.
 
 Rust fixtures independently encode every supported source/currency response shape.
 They cover close-price selection, timestamp units, finality, currency identity,
@@ -323,16 +323,16 @@ tests cover recovery after a forward jump and rollback, refetch protection in th
 new generation, and rejection of old in-flight successes/failures before and
 after new-generation recovery.
 
-The optional Linux wrapper test links the real Silent `PriceFeedCoordinator` and
-`PluginLibrary`. They call Silent's Rust library, so they are built into a shared
+The optional Linux wrapper test links the real Reckless `PriceFeedCoordinator` and
+`PluginLibrary`. They call Reckless's Rust library, so they are built into a shared
 fixture that exports only those host classes. The two CXX runtimes cannot clash.
-Each loaded library passes Silent's native admission before it is loaded. A minimal Host supports registration/removal and price caching;
+Each loaded library passes Reckless's native admission before it is loaded. A minimal Host supports registration/removal and price caching;
 unexpected non-price host calls fail. Local fake APIs exercise immediate fetch
 without selection, upper median, CAD quorum failure, expiry, independent currency
 outage/recovery, and active cancellation/unload/reload. The production library is
 loaded for ABI/metadata checks without starting public network requests. A separate
 fixture library runs the same module and worker with test-only local transport.
-The harness does not instantiate the full Silent application or HostImpl.
+The harness does not instantiate the full Reckless application or HostImpl.
 
 ```sh
 CARGO_TARGET_DIR=build/cargo-test CARGO_ENCODED_RUSTFLAGS=-Crelocation-model=pic \
@@ -371,16 +371,16 @@ active compilers. Other project compilation caused waits before several checks.
 Windows/macOS builds and sustained public-network operation remain unverified.
 No commits, publication or live-wallet installation were performed.
 
-### IPlugin/1.0 refresh verification
+### Reckless rename refresh verification
 
 Verified locally on Linux x86_64 with Rust 1.88.0, GCC 14.2.0 and Qt 6.8.2, against
-the SDK of Silent commit `5f6f767554a5879e9123458c8fb89dcfb1e1d6da`
-(every interface IID reset to 1.0, IPlugin/1.0). No pricing or transport code
-changed for this refresh.
+the SDK of Reckless commit `b2ec08ed9748525e79f63efc0b82bcaa4fde3f3c`
+(the Reckless rename, ws-plaude/silent#113: every interface IID is now
+`dev.reckless.*`). No pricing or transport code changed for this refresh.
 
 ```sh
 cmake -S . -B build-host-tests -DFIAT_TESTS=ON \
-  -DSILENT_TEST_SOURCE_DIR=/path/to/silent \
+  -DRECKLESS_TEST_SOURCE_DIR=/path/to/reckless \
   -DQONTROL_SOURCE_DIR=/path/to/locked-qontrol -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 cmake --build build-host-tests
 ctest --test-dir build-host-tests --parallel 1 --output-on-failure
@@ -391,22 +391,21 @@ ctest --test-dir build-host-tests --parallel 1 --output-on-failure
 - `just test` passed 38 tests with default features and 38 with all features.
 - `just lint` (rustfmt and strict Clippy in both feature configurations) passed.
 - `nix/bundle-hook-test.sh` passed; its synthetic ELF note, exported IID and
-  asserted manifest encode IPlugin/1.0.
-- `scripts/verify-sdk.py --worktree` matched all 24 SDK files against the Silent
-  working tree and the locked qontrol NAR hash; `sha256sum -c` passed every entry.
+  asserted manifest encode `dev.reckless.IPlugin/1.0`.
+- `scripts/verify-sdk.py` matched all 24 SDK files against the Reckless commit and
+  the locked qontrol NAR hash; `sha256sum -c` passed every entry.
 
-`just build-local` wrote `build/fiat.silent`. Binary-derived compatibility is
-IPlugin/1.0, Linux x86_64, Qt 6.8, architecture requirements 1. It imported and
-enabled through Silent's `host_smoke --plugin-bundle` with a fresh HOME; the earlier
-IPlugin/12.0 bundle was refused before loading with "expected
-dev.silent.IPlugin/1.0, found dev.silent.IPlugin/12.0".
+`just build-local` wrote `build/fiat.reckless`. Binary-derived compatibility is
+`dev.reckless.IPlugin/1.0`, Linux x86_64, Qt 6.8, architecture requirements 1. It
+imported and enabled through Reckless's `host_smoke --plugin-bundle` with a fresh
+HOME, including the price feed check.
 
 SHA-256:
 
-- Bundle: `df4d4f657c41a440fc3e675ab4462bf12584de653a47054dd2db5136eace3f55`
-- SDK checksum manifest: `007312a0d95ffd44f027fec4aa71b00c0dc619f2f9b7443dc0eb0a0b68d633ed`
+- Bundle: `53be57d5d54d66a025c4e49310c77f06bf72443ba8e708ec65b4749c3f4b7f14`
+- SDK checksum manifest: `5fd4209548b773f230d26b0e03c2e6fb1e9e47a475dc6fe1c85e751a09b74b93`
 
-Receipts: `/home/pyth/scratch/silent-93/plugins/`. This is a local development build, not
+Receipts: `/home/pyth/scratch/silent-113/plugins/silent-fiat/`. This is a local development build, not
 a Nix output. Windows/macOS builds, devices and live quotes were not tested.
 
 ## Adapter references

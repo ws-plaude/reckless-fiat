@@ -1,5 +1,5 @@
 {
-  description = "Standalone Silent fiat prices plugin";
+  description = "Standalone Reckless fiat prices plugin";
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.05";
     rust-overlay = {

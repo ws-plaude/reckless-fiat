@@ -27,7 +27,7 @@ build-apple-x86:
 # Build every platform sequentially
 build-all: build build-win build-apple
 
-# Build build/fiat.silent locally; extra arguments go to CMake (e.g. -DRUST_PROFILE=release)
+# Build build/fiat.reckless locally; extra arguments go to CMake (e.g. -DRUST_PROFILE=release)
 build-local *cmake_args:
     cmake -S . -B build -DFIAT_TESTS=OFF "$@"
     cmake --build build --parallel 1
@@ -38,8 +38,8 @@ test:
     CARGO_TARGET_DIR=build/cargo-test CARGO_ENCODED_RUSTFLAGS=-Crelocation-model=pic cargo test --locked --all-features -- --test-threads=1
 
 # Run optional Linux wrapper/loader tests against an explicit matching checkout
-test-host silent_test_source_dir *cmake_args:
-    source="$1"; shift; cmake -S . -B build-host-tests "-DSILENT_TEST_SOURCE_DIR=$source" "$@" -DFIAT_TESTS=ON
+test-host reckless_test_source_dir *cmake_args:
+    source="$1"; shift; cmake -S . -B build-host-tests "-DRECKLESS_TEST_SOURCE_DIR=$source" "$@" -DFIAT_TESTS=ON
     cmake --build build-host-tests --parallel 1
     ctest --test-dir build-host-tests --parallel 1 --output-on-failure
 

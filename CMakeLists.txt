@@ -25,7 +25,7 @@ if(NOT WIN32 AND NOT APPLE)
     set(FIAT_TLS_ENV OPENSSL_NO_VENDOR=1 OPENSSL_STATIC=${FIAT_OPENSSL_STATIC}
         OPENSSL_INCLUDE_DIR=${OPENSSL_INCLUDE_DIR} OPENSSL_LIB_DIR=${FIAT_OPENSSL_LIB_DIR})
 endif()
-set(SILENT_SDK "${CMAKE_CURRENT_SOURCE_DIR}/sdk/include")
+set(RECKLESS_SDK "${CMAKE_CURRENT_SOURCE_DIR}/sdk/include")
 include(cmake/HostImports.cmake)
 set(RUST_TARGET "" CACHE STRING "Rust target matching the C++ toolchain")
 set(RUST_PROFILE "dev" CACHE STRING "Cargo profile: dev or release")
@@ -85,7 +85,7 @@ function(add_fiat_plugin target rust_target rust_dir)
     add_dependencies(${target} ${rust_target})
     set_target_properties(${target} PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN YES
         LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${target}" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${target}")
-    target_include_directories(${target} PRIVATE "${SILENT_SDK}/src" "${SILENT_SDK}/lib/qontrol/src"
+    target_include_directories(${target} PRIVATE "${RECKLESS_SDK}/src" "${RECKLESS_SDK}/lib/qontrol/src"
         "${rust_dir}/cxxbridge")
     foreach(component Core Gui Widgets)
         get_target_property(qt_includes Qt6::${component} INTERFACE_INCLUDE_DIRECTORIES)
@@ -99,8 +99,8 @@ function(add_fiat_plugin target rust_target rust_dir)
         target_link_options(${target} PRIVATE "-undefined" "dynamic_lookup"
             "-Wl,-exported_symbol,_qt_plugin_instance" "-Wl,-exported_symbol,_qt_plugin_query_metadata_v2")
     elseif(WIN32)
-        add_dependencies(${target} silent_host_imports)
-        target_link_libraries(${target} PRIVATE "${SILENT_HOST_IMPORT_LIB}")
+        add_dependencies(${target} reckless_host_imports)
+        target_link_libraries(${target} PRIVATE "${RECKLESS_HOST_IMPORT_LIB}")
     else()
         target_link_options(${target} PRIVATE "-Wl,--allow-shlib-undefined" "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/cmake/exports.map")
         set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/exports.map")
@@ -112,8 +112,8 @@ add_fiat_plugin(fiat fiat_rust "${CMAKE_BINARY_DIR}/cargo")
 
 # The single importable bundle. Its compatibility block comes from the built library's
 # Qt metadata and must match the Qt and plugin IID this build used.
-file(STRINGS "${SILENT_SDK}/src/interfaces/module.h" iid_line REGEX "^#define SILENT_IPlugin_IID ")
-string(REGEX REPLACE "^#define SILENT_IPlugin_IID \"([^\"]+)\"$" "\\1" FIAT_IID "${iid_line}")
+file(STRINGS "${RECKLESS_SDK}/src/interfaces/module.h" iid_line REGEX "^#define RECKLESS_IPlugin_IID ")
+string(REGEX REPLACE "^#define RECKLESS_IPlugin_IID \"([^\"]+)\"$" "\\1" FIAT_IID "${iid_line}")
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set(FIAT_TARGET_OS linux)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Windows")
@@ -128,9 +128,9 @@ if(NOT FIAT_IID OR NOT DEFINED Qt6Core_VERSION_MINOR)
 endif()
 get_property(multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
 if(multi_config)
-    set(FIAT_BUNDLE "${CMAKE_BINARY_DIR}/$<CONFIG>/fiat.silent")
+    set(FIAT_BUNDLE "${CMAKE_BINARY_DIR}/$<CONFIG>/fiat.reckless")
 else()
-    set(FIAT_BUNDLE "${CMAKE_BINARY_DIR}/fiat.silent")
+    set(FIAT_BUNDLE "${CMAKE_BINARY_DIR}/fiat.reckless")
 endif()
 add_custom_command(OUTPUT "${FIAT_BUNDLE}"
     COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/scripts/bundle.py"
@@ -146,11 +146,11 @@ install(FILES "${FIAT_BUNDLE}" DESTINATION .)
 
 option(FIAT_TESTS "Build local wrapper and host-loader tests" OFF)
 if(FIAT_TESTS)
-    if(NOT EXISTS "${SILENT_TEST_SOURCE_DIR}/src/host/PluginLibrary.cpp")
-        message(FATAL_ERROR "Host tests require explicit SILENT_TEST_SOURCE_DIR")
+    if(NOT EXISTS "${RECKLESS_TEST_SOURCE_DIR}/src/host/PluginLibrary.cpp")
+        message(FATAL_ERROR "Host tests require explicit RECKLESS_TEST_SOURCE_DIR")
     endif()
-    set(SILENT_SOURCE_DIR "${SILENT_TEST_SOURCE_DIR}")
-    set(QONTROL_SOURCE_DIR "${SILENT_TEST_SOURCE_DIR}/lib/qontrol" CACHE PATH
+    set(RECKLESS_SOURCE_DIR "${RECKLESS_TEST_SOURCE_DIR}")
+    set(QONTROL_SOURCE_DIR "${RECKLESS_TEST_SOURCE_DIR}/lib/qontrol" CACHE PATH
         "Pinned qontrol source for host integration")
     include(cmake/ValidateHostSdk.cmake)
     if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -179,18 +179,18 @@ if(FIAT_TESTS)
     # fixture exports only the host classes, so its CXX runtime cannot clash with the
     # backend's.
     add_library(fiat_host_fixture SHARED
-        "${SILENT_SOURCE_DIR}/src/host/PriceFeedCoordinator.cpp" "${SILENT_SOURCE_DIR}/src/host/PriceFeedCoordinator.h"
-        "${SILENT_SOURCE_DIR}/src/host/PluginLibrary.cpp" "${SILENT_SOURCE_DIR}/src/host/PluginLibrary.h")
-    target_include_directories(fiat_host_fixture PUBLIC "${SILENT_SOURCE_DIR}/src" "${SILENT_SOURCE_DIR}/lib/include"
+        "${RECKLESS_SOURCE_DIR}/src/host/PriceFeedCoordinator.cpp" "${RECKLESS_SOURCE_DIR}/src/host/PriceFeedCoordinator.h"
+        "${RECKLESS_SOURCE_DIR}/src/host/PluginLibrary.cpp" "${RECKLESS_SOURCE_DIR}/src/host/PluginLibrary.h")
+    target_include_directories(fiat_host_fixture PUBLIC "${RECKLESS_SOURCE_DIR}/src" "${RECKLESS_SOURCE_DIR}/lib/include"
         "${QONTROL_SOURCE_DIR}/src" "${QONTROL_SOURCE_DIR}/include")
     target_link_libraries(fiat_host_fixture PRIVATE Qt6::Core Qt6::Gui Qt6::Widgets
-        "${SILENT_SOURCE_DIR}/lib/libsilent.a" udev)
+        "${RECKLESS_SOURCE_DIR}/lib/libreckless.a" udev)
     target_link_options(fiat_host_fixture PRIVATE "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/tests/host_fixture.map")
     set_property(TARGET fiat_host_fixture APPEND PROPERTY LINK_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/tests/host_fixture.map")
     fiat_native_libraries(fiat_host_fixture)
     add_executable(fiat_wrapper_test tests/wrapper.cpp cpp/FiatPlugin.cpp cpp/FiatPlugin.h
-        "${SILENT_SOURCE_DIR}/src/interfaces/feed.h" "${SILENT_SOURCE_DIR}/src/interfaces/module.h"
-        "${SILENT_SOURCE_DIR}/src/interfaces/host.h")
+        "${RECKLESS_SOURCE_DIR}/src/interfaces/feed.h" "${RECKLESS_SOURCE_DIR}/src/interfaces/module.h"
+        "${RECKLESS_SOURCE_DIR}/src/interfaces/host.h")
     add_dependencies(fiat_wrapper_test fiat fiat_loader_fixture fiat_test_rust)
     set_target_properties(fiat_wrapper_test PROPERTIES ENABLE_EXPORTS ON)
     target_compile_definitions(fiat_wrapper_test PRIVATE FIAT_TEST_TRANSPORT FIAT_TEST_CLOCK)
