@@ -236,7 +236,7 @@ Only nixpkgs, rust-overlay, qt_static, qtbase and qtsvg are flake inputs.
 Just and Nix are required; Nix supplies the remaining build tools.
 
 The SDK targets Reckless commit
-`d4d107c453fab4648b8ac1a2518389eaa63449c5`, with immutable provenance in
+`be4ae245835c579f004eea4ad72509592c969dac`, with immutable provenance in
 [`sdk/README.md`](sdk/README.md). It uses IPlugin/1.0, IModule/1.0 and
 IFeed/1.0. Older hosts,
 including IPlugin/12.0 `288bdd9`, cannot load this plugin and must upgrade. Reckless
@@ -374,7 +374,7 @@ No commits, publication or live-wallet installation were performed.
 ### Reckless rename refresh verification
 
 Verified locally on Linux x86_64 with Rust 1.88.0, GCC 14.2.0 and Qt 6.8.2, against
-the SDK of Reckless commit `d4d107c453fab4648b8ac1a2518389eaa63449c5`
+the SDK of Reckless commit `be4ae245835c579f004eea4ad72509592c969dac`
 (the Reckless rename, ws-plaude/silent#113: every interface IID is now
 `dev.reckless.*`). No pricing or transport code changed for this refresh.
 

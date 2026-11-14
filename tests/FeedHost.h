@@ -97,6 +97,23 @@ public:
         unsupported();
     }
 
+    auto createQrDisplay(QWidget * /*parent*/) -> IQrDisplayWidget * override {
+        unsupported();
+    }
+
+    auto createScanProgress(QWidget * /*parent*/) -> IScanProgressWidget * override {
+        unsupported();
+    }
+
+    auto createStepTrail(QWidget * /*parent*/) -> IStepTrailWidget * override {
+        unsupported();
+    }
+
+    auto createConfirmModal(QWidget * /*over*/, const plugin::Confirmation & /*request*/)
+        -> QDialog * override {
+        unsupported();
+    }
+
     void retireInstance(IInstance * /*self*/) override {
         unsupported();
     }

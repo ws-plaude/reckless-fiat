@@ -1,6 +1,6 @@
 # Reckless plugin SDK snapshot
 
-The public plugin SDK of Reckless commit `d4d107c453fab4648b8ac1a2518389eaa63449c5`.
+The public plugin SDK of Reckless commit `be4ae245835c579f004eea4ad72509592c969dac`.
 The Reckless files are that commit's Git blobs, byte for byte: every public header
 under `src/interfaces/` (with `backend/`), `src/theme/Palette.h` and the host's
 implementation of its declarations, `src/theme/Palette.cpp`. Unrelated host changes
@@ -71,3 +71,5 @@ Data imports are marked DATA for MinGW auto-import.
 Since `89321a7` the snapshot also has `interfaces/widgets.h` and `Host::createQrDisplay()`, `createScanProgress()` and `createStepTrail()`: Reckless's own QR display, scan progress and step trail for a plugin's views (ws-plaude/silent#121). The new `Host` methods are appended after the existing ones.
 
 Since `d4d107c` `SignError::DeviceRefused` and the `device_code` argument of `IKeys::error()` carry a signing device's own refusal with its bipqr code, and `plugin::musigSessionLost()` tells a lost MuSig2 session (ws-plaude/silent#126). The enum value is appended.
+
+Since `be4ae24` `Host::createConfirmModal()` and `plugin::Confirmation` give a plugin Reckless's own confirmation modal, a `QDialog` window-modal over its tab answering through `accepted` and `rejected` (ws-plaude/silent#127). The new `Host` method is appended.
