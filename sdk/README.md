@@ -1,6 +1,6 @@
 # Reckless plugin SDK snapshot
 
-The public plugin SDK of Reckless commit `f5eca6a6ae036f910aa425c60310f9905ac6f8ea`.
+The public plugin SDK of Reckless commit `598d36e42995c455a907812fe5eed4528076f80e`.
 The Reckless files are that commit's Git blobs, byte for byte: every public header
 under `src/interfaces/` (with `backend/`), `src/theme/Palette.h` and the host's
 implementation of its declarations, `src/theme/Palette.cpp`. Unrelated host changes
@@ -77,3 +77,5 @@ Since `be4ae24` `Host::createConfirmModal()` and `plugin::Confirmation` give a p
 Since `20867c8` `IStepTrailWidget::setStepState()` and `plugin::StepState` give a step trail's steps their own outcome, passed, failed with a red cross or skipped (ws-plaude/silent#133). The method and the enum are appended.
 
 Since `f5eca6a` the `IKeys::exchange()` signal and `plugin::KeyExchange` give a caller each bipqr request and reply of its keys calls over QR (ws-plaude/silent#134). The signal, the struct and `plugin::ExchangeDirection` are appended.
+
+Since `0915982` `IKeys::unregisterDescriptor()` and its `descriptorUnregistered` signal ask a key's QR device to forget a wallet it keeps, and `plugin::DEVICE_ALIAS_UNKNOWN` (0x04) and `plugin::DEVICE_UNSUPPORTED_OPERATION` (0x0F) name its refusals (ws-plaude/silent#130). The method and the signal are appended; a plugin implementing `IKeys` (a test fake) adds the override. `Palette.h` gains `metric::ACCOUNT_QR_ACTIONS_COLUMN`.
